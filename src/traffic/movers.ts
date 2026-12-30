@@ -1,5 +1,9 @@
 // @ts-nocheck
 import { clamp, makePieces, piecesOf } from './pieces.ts';
+import { keepIn } from './keep-to-road.ts';
+
+// How fast a vehicle moves over to stay on the road, for each metre it goes forward.
+const OVER = 0.3;
 
 export class Movers {
   live = false;
@@ -7,6 +11,9 @@ export class Movers {
   use = 'car';
   siren = false;
   model = 0;
+  shape = 0;
+  last = null;
+  wide = 1;
   seed = 0;
   turn = 0;
   length = 4.6;
@@ -91,6 +98,7 @@ export class Movers {
     const path = this.route[0].path;
     const front = this.front - this.rear;
     this.at.piece = 0;
+    this.wide = 1;
     path.at(this.s, this.off, this.at);
     this.fx = this.at.x;
     this.fz = this.at.z;
@@ -145,16 +153,29 @@ export class Movers {
       this.tilt(e, 0);
       return;
     }
-    this.s += speed2;
+    // Out to the side of a sharp turn a metre of path is several metres of road.
+    this.s += speed2 / this.wide;
     while (this.s >= this.route[0].length && this.route.length > 1) {
       this.onto();
     }
     const route = this.route[0];
+    if (!r) {
+      const over = keepIn(this, this.off) - this.off;
+      if (over) {
+        this.off += clamp(over, -OVER * speed2, OVER * speed2);
+        this.offSpeed = 0;
+      }
+    }
     const yaw = this.yaw;
     const front = this.front - this.rear;
+    const x = this.fx;
+    const z = this.fz;
     route.path.at(this.s, this.off, this.at);
     this.fx = this.at.x;
     this.fz = this.at.z;
+    if (!r) {
+      this.wide = clamp((this.wide * Math.hypot(this.fx - x, this.fz - z)) / speed2, 1, 4);
+    }
     let fx = this.fx - this.bx;
     let fz = this.fz - this.bz;
     const distance = Math.hypot(fx, fz) || 1;
@@ -185,6 +206,7 @@ export class Movers {
     const route = this.route[0];
     const route2 = this.route[1];
     this.s -= route.length;
+    this.last = route;
     doMovers(route.on, this);
     route2.on.push(this);
     for (let i = 1; i < this.route.length; i++) {

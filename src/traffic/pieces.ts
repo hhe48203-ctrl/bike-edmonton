@@ -137,6 +137,53 @@ export function makePieces2(z, z2) {
   }
   return new Pieces(points, true, z.yaw, z2.yaw);
 }
+// A turn between two lane ends. Where a side road meets the junction at a slight angle, lanes stop
+// tens of metres short of it, and one curve between their ends would cut across the corner lots. So
+// this keeps to both lanes' lines until they are near enough to turn from one to the other.
+export function turnPieces(z, z2, radius) {
+  const turn = piecesOf(z2.yaw - z.yaw);
+  const angle = Math.abs(turn);
+  if (angle > 0.35 && angle < 2.5) {
+    const sin = Math.sin(z.yaw);
+    const cos = -Math.cos(z.yaw);
+    const sin2 = Math.sin(z2.yaw);
+    const cos2 = -Math.cos(z2.yaw);
+    const x = z2.x - z.x;
+    const z3 = z2.z - z.z;
+    const cross = sin * cos2 - cos * sin2;
+    const arm = (x * cos2 - z3 * sin2) / cross;
+    const arm2 = (z3 * sin - x * cos) / cross;
+    const near = radius * Math.tan(angle / 2);
+    if (arm > 0 && arm2 > 0 && arm + arm2 < 120 && Math.max(arm, arm2) > near + 1) {
+      const a = Math.max(0, arm - near);
+      const b = Math.max(0, arm2 - near);
+      const curve = makePieces2(
+        { x: z.x + sin * a, y: z.y, z: z.z + cos * a, yaw: z.yaw },
+        { x: z2.x - sin2 * b, y: z2.y, z: z2.z - cos2 * b, yaw: z2.yaw },
+      );
+      const total = a + curve.length + b;
+      const points = [];
+      const add = (px, pz, s) => {
+        const r = s / total;
+        points.push(px, z.y + (z2.y - z.y) * r * r * (3 - 2 * r), pz);
+      };
+      const count = Math.ceil(a);
+      for (let i = 0; i < count; i++) {
+        add(z.x + (sin * a * i) / count, z.z + (cos * a * i) / count, (a * i) / count);
+      }
+      for (let i = 0; i < curve.n; i++) {
+        add(curve.x[i], curve.z[i], a + curve.s[i]);
+      }
+      const count2 = Math.ceil(b);
+      for (let i = 1; i <= count2; i++) {
+        const back = b - (b * i) / count2;
+        add(z2.x - sin2 * back, z2.z - cos2 * back, total - back);
+      }
+      return new Pieces(points, true, z.yaw, z2.yaw);
+    }
+  }
+  return makePieces2(z, z2);
+}
 export function makePieces3(path) {
   let radius = 1000000;
   let s = 0;

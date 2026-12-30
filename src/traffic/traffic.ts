@@ -7,11 +7,13 @@ import { lookupOf8 } from '../places/lookup.ts';
 import { roadUsersOf } from './road-users.ts';
 import { from as from2, from2 as from2_2 } from '../cars/mover.ts';
 import { makeLanes } from './lanes.ts';
+import { undrawn } from './undrawn-lanes.ts';
 import { spacingOf } from './spacing.ts';
 import { clamp, makePieces, piecesOf } from './pieces.ts';
 import { Movers } from './movers.ts';
 import { makeDrivers } from './drivers.ts';
 import { from } from '../cars/kinds.ts';
+import { keepIn, makeRooms, shapeOf } from './keep-to-road.ts';
 
 const taxis = edmonton.taxis;
 const buses = edmonton.buses;
@@ -26,12 +28,17 @@ const trafficNumber7 = 430;
 const trafficNumber8 = 5;
 const trafficNumber9 = 9;
 const trafficNumber10 = 7;
+// Lanes and turns measured in one step, at most. Vehicles look far enough ahead to wait their turn.
+const MEASURES = 4;
+// The least a vehicle must be able to move over to pull up. Without that much road it drives on.
+const ASIDE = 0.5;
 export function makeTraffic(ctx, fn) {
   const { world, movers, rider, clock, bus, camera } = ctx;
   const { graph, signals } = world;
   const random = ctx.random('traffic');
   const flags = world.data.city.t.nodes.flags;
-  const lanes = makeLanes(graph, flags, world.groundY);
+  const lanes = makeLanes(graph, flags, world.groundY, undrawn);
+  const rooms = makeRooms(world.isRoad);
   const fn2 = (e) => graph.nodes[e].signal;
   const driver = roadUsersOf(lanes, signals, movers, rider, random, () => clock.now, fn2);
   const runners = Array.from(
@@ -210,6 +217,8 @@ export function makeTraffic(ctx, fn) {
     runner.height = runner2.height;
     runner.front = runner2.front;
     runner.rear = runner2.rear;
+    runner.shape = shapeOf(runner2.width, runner2.front - runner2.rear);
+    runner.last = null;
     runner.route.length = 0;
     runner.route.push(e);
     e.on.push(runner);
@@ -221,6 +230,10 @@ export function makeTraffic(ctx, fn) {
           -driver.berth(runner, e, -1),
           driver.berth(runner, e, 1),
         );
+    if (!a) {
+      rooms.prepare(e, runner.shape, s - 12, s + 12);
+      runner.off = runner.offTo = keepIn(runner, runner.off);
+    }
     runner.haste = 0.84 + random() * 0.26;
     runner.speed = speed;
     runner.accel = runner.accelTo = 0;
@@ -348,8 +361,12 @@ export function makeTraffic(ctx, fn) {
         (kind === 'truck' || kind === 'van' || kind === 'taxi') &&
         random() < 0.22
       ) {
+        const aside = keepIn(put2, Math.max(0, (s.width - put2.width) / 2 + s.right * 0.6));
+        if (aside < ASIDE) {
+          continue;
+        }
         put2.parked = kind === 'taxi' ? 12 + random() * 20 : 60 + random() * 120;
-        put2.off = put2.offTo = Math.max(0, (s.width - put2.width) / 2 + s.right * 0.6);
+        put2.off = put2.offTo = aside;
         put2.speed = 0;
         put2.settle();
         put2.keep();
@@ -464,6 +481,9 @@ export function makeTraffic(ctx, fn) {
   const list8 = new Float64Array(runners.length * 2);
   const list9 = new Float64Array(runners.length);
   function fn17(runner, t, r, i, a) {
+    if (runner.use !== 'bike') {
+      rooms.look(runner);
+    }
     if ((B + t) % i === 0 && (driver.think(runner, i * r), runner.speed > 0)) {
       fn13(runner);
       const o = i * r;
@@ -541,6 +561,7 @@ export function makeTraffic(ctx, fn) {
     const o = 1 / 24;
     for (let i = 0; i < trafficNumber10 / o; i++) {
       B++;
+      rooms.begin(Infinity);
       for (let i = 0; i < runners.length; i++) {
         if (runners[i].live) {
           fn17(runners[i], i, o, 2, 1000000000);
@@ -621,6 +642,7 @@ export function makeTraffic(ctx, fn) {
         return;
       }
       B++;
+      rooms.begin(MEASURES);
       const riding =
         rider.state === 'riding' ||
         rider.state === 'mounting' ||

@@ -10,6 +10,7 @@ import { groundHeightOf, makeAreas, size } from '../street/ground-height.ts';
 import { makeCuts } from './cuts.ts';
 import { facesOf2 } from './faces.ts';
 import { solidsOf3 } from '../core/solids.ts';
+import { settleHouses } from '../buildings/settle.ts';
 import { makeFile } from './world-file.ts';
 
 const packsNumber = 4;
@@ -25,6 +26,8 @@ function makePacks2(file) {
   const pz = file.header.pz;
   const px2 = px * size;
   const pz2 = pz * size;
+  const groundY = (x, z) => packsOf(file.t.terrain.y, px2, pz2, x, z);
+  settleHouses(file.t, groundY);
   return {
     px,
     pz,
@@ -32,7 +35,7 @@ function makePacks2(file) {
     faces: facesOf2(file.t),
     cuts: makeCuts(file.t, file.tiles.cuts),
     areas: makeAreas(file.t, px2, pz2, size, undefined, isPhone() ? packsNumber : undefined),
-    solids: solidsOf3(file.t, (x, z) => packsOf(file.t.terrain.y, px2, pz2, x, z)),
+    solids: solidsOf3(file.t, groundY),
   };
 }
 export async function packsOf2(bytes) {
