@@ -23,7 +23,7 @@ Never post passwords, access tokens, account or home addresses, or private logs.
 5. Open a pull request against `main`. Link the issue and explain what changed, how you checked it, attribution for new material, and any limits of your testing.
 
 ```sh
-node --test tools/test-retry.mjs
+npm test
 npm run build:pages
 npm run preview
 ```
@@ -34,7 +34,7 @@ For changes to packed assets, the hashed filenames in `public/files` and corresp
 
 ## Review and permissions
 
-The pull-request workflow runs the retry test and verifies the Pages build using read-only credentials. Contributors do not need production access, tokens or Cloudflare credentials.
+Both pull requests and deployments run `npm test` before the Pages build. Name new test files `tools/test-*.mjs` so the test runner picks them up automatically. The pull-request workflow uses read-only credentials. Contributors do not need production access, tokens or Cloudflare credentials.
 
 Only contribute material you have permission to submit, with source and licence information. The NYC engine, third-party art, and datasets are not automatically covered by an Edmonton code licence. If your contribution changes imported map data or artwork, discuss the applicable terms in the issue before submitting it.
 

@@ -68,7 +68,7 @@ npm run dev
 Open the local URL Vite prints. Before sending a pull request, run:
 
 ```sh
-node --test tools/test-retry.mjs
+npm test
 npm run build:pages
 npm run preview
 ```
@@ -101,7 +101,7 @@ The production site is [bike-edmonton.pages.dev](https://bike-edmonton.pages.dev
 Use Node.js 24 for the release checks. After installing dependencies with `npm ci`, run the following commands from the repository root.
 
 ```sh
-node --test tools/test-retry.mjs
+npm test
 npm run build:pages
 npx wrangler@4 pages dev dist
 ```
