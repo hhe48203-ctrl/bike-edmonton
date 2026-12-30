@@ -26,6 +26,7 @@ import { MeshStandardNodeMaterial } from 'three/webgpu';
 import { propNodesOf, vector3 } from '../core/props/prop-nodes.ts';
 import { out } from '../core/shader-text.ts';
 import { paintOf, paintOf2 } from './paint.ts';
+import { PART_ROOF_SIGN, PICTURE, taxiParts } from './taxi.ts';
 
 const materialNumber = 1;
 const materialNumber2 = 2;
@@ -42,7 +43,7 @@ const materialOf2 = (x) => {
   const x2 = x.sub(floor(x.div(256)).mul(256));
   return sRGBTransferEOTF(vec3(floor2, floor3, x2).div(255));
 };
-export function materialOf3(ctx, t, n) {
+export function materialOf3(ctx, t, taxis, n) {
   const meshStandardMaterial = new MeshStandardNodeMaterial();
   const { night, time, wet } = ctx.sky.nodes;
   const attribute2 = attribute('kind', 'vec4').mul(255);
@@ -120,6 +121,25 @@ export function materialOf3(ctx, t, n) {
   const D = fn(materialNumber);
   const O = fn(materialNumber2).add(fn(materialNumber3)).add(fn(materialNumber4));
   const k = fn(materialNumber5);
+  const cab = taxiParts.reduce((sum, { part }) => sum.add(fn(part)), float(0));
+  const seam = taxiParts.reduce((sum, { part, seam }) => sum.add(fn(part).mul(seam)), float(0));
+  const roofSign = fn(PART_ROOF_SIGN);
+  const coop = step(0.3, varying3.z);
+  // One lookup does for both: a cab's side by where it is on the car, its roof sign by the sign's own corners.
+  const taxi = Fn(() => {
+    const right = step(0, varying5.x);
+    const z = varying5.z.sub(seam);
+    const along = select(right.greaterThan(0.5), float(PICTURE.long - PICTURE.ahead).sub(z), z.add(PICTURE.ahead));
+    const down = varying2.sub(varying5.y).mul(PICTURE.wide / PICTURE.long);
+    const strip = coop.mul(2).add(right).mul(PICTURE.strip);
+    const side = vec2(
+      along.div(PICTURE.long).clamp(0.002, 0.998),
+      strip.add(down.clamp(3, PICTURE.strip - 3)).div(PICTURE.high),
+    );
+    const sign = uv().add(vec2(coop.mul(PICTURE.sign / PICTURE.wide), 0));
+    return texture(taxis, mix(side, sign, roofSign)).rgb;
+  })().toVar();
+  const paint = mix(varying3, taxi, cab.mul(smoothstep(0.45, 0.6, varying6)));
   const A = Fn(() => {
     const e = varying7.negate().normalize().toVar();
     const t = sign(e.x)
@@ -151,18 +171,19 @@ export function materialOf3(ctx, t, n) {
     .mul(D.mul(0.5).oneMinus())
     .mul(fn(materialNumber6).mul(0.6).oneMinus());
   meshStandardMaterial.colorNode = Fn(() => {
-    const mix2 = mix(depth.rgb, depth.rgb.mul(varying3).div(0.75), a).toVar();
+    const mix2 = mix(depth.rgb, depth.rgb.mul(paint).div(0.75), a).toVar();
     mix2.assign(mix(mix2, mix(vec3(0.007, 0.008, 0.009), vec3(0.075, 0.083, 0.09), A), D));
     mix2.assign(mix(mix2, select(varying5.x.lessThan(0), vec3(0.35, 0.01, 0.01), vec3(0.01, 0.03, 0.4)), k));
+    mix2.assign(mix(mix2, taxi, roofSign));
     mix2.assign(mix(mix2, vec3(0.2, 0.185, 0.16), j));
     return mix2.mul(aoNode.mul(0.55).add(0.45));
   })();
   const M = depth.r.max(depth.b);
-  const mix2 = mix(mix(float(0.62), float(0.3), smoothstep(0.3, 0.6, M)), float(0.13), a).toVar();
+  const mix2 = mix(mix(float(0.62), float(0.3), smoothstep(0.3, 0.6, M)), float(0.13), a.max(roofSign)).toVar();
   meshStandardMaterial.roughnessNode = mix(mix(mix2, float(0.05), D.add(O).clamp(0, 1)), float(0.8), j.mul(0.6)).mul(
     wet.mul(0.45).oneMinus(),
   );
-  meshStandardMaterial.metalnessNode = smoothstep(0.42, 0.6, M).mul(a.oneMinus()).mul(fn(0)).mul(0.55);
+  meshStandardMaterial.metalnessNode = smoothstep(0.42, 0.6, M).mul(a.oneMinus()).mul(fn(0).add(cab)).mul(0.55);
   meshStandardMaterial.aoNode = aoNode;
   meshStandardMaterial.maskNode = fn(materialNumber6).mul(a).lessThan(0.5);
   const step2 = step(0.5, fract(time.mul(1.45)));
@@ -175,6 +196,7 @@ export function materialOf3(ctx, t, n) {
   meshStandardMaterial.emissiveNode = depth.rgb
     .mul(fn(materialNumber3).mul(x).add(fn(materialNumber2).mul(float3)).add(fn(materialNumber4).mul(mix3)))
     .add(depth.rgb.mul(fn(materialNumber7)).mul(mix(float(0.25), float(1.6), night)))
+    .add(taxi.mul(roofSign).mul(mix(float(0.12), float(1.1), night)))
     .add(
       select(varying5.x.lessThan(0), vec3(1, 0.03, 0.02), vec3(0.03, 0.1, 1))
         .mul(k)

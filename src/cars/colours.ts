@@ -1,5 +1,10 @@
 // @ts-nocheck
-export const coloursNumber = 14991364;
+// Edmonton's two big cab firms, in about even numbers on the street.
+export const YELLOW_CAB = 0xf0cc12;
+export const COOP_WHITE = 0xe2e3df;
+const cabs = [COOP_WHITE, YELLOW_CAB];
+// Each cab is an everyday car with a roof sign and a firm's colours.
+export const taxiBodies = { cab: 'sedan', cabhatch: 'hatch', cabvan: 'minivan' };
 const coloursList = [
   789775, 789775, 1118741, 1381914, 657931, 1908514, 2763823, 3882562, 5067094, 6251368, 7830400, 9277845, 10396325,
   12171960, 12895424, 13355717, 1712688, 2242138, 3098212, 4854806, 6953500, 2371626, 7300952,
@@ -12,9 +17,9 @@ const coloursTable = {
   panelvan,
   box: panelvan,
   refuse: [13816267],
-  cab: [coloursNumber],
-  cabhigh: [coloursNumber],
-  cabvan: [coloursNumber],
+  cab: cabs,
+  cabhatch: cabs,
+  cabvan: cabs,
   covered: [16777215],
 };
 export const shadeOf = (tint) => {

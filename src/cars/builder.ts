@@ -6,7 +6,7 @@ import { KerbUse, kerbUseOf } from '../street/kerb-use.ts';
 import '../places/lookup.ts';
 import { turnsList, turnsValue } from '../props/turns.ts';
 import { kindsList, kindsList2, kindsList3 } from './kinds.ts';
-import { coloursNumber, shadeOf, tintOf } from './colours.ts';
+import { shadeOf, taxiBodies, tintOf } from './colours.ts';
 import { yawOf } from './packing.ts';
 import { sizesTable } from './sizes.ts';
 import { inGap } from '../places/gaps.ts';
@@ -14,7 +14,7 @@ import { inGap } from '../places/gaps.ts';
 const taxis = edmonton.taxis;
 
 const builderNumber = (Math.PI * 2) / 65536;
-const builderOf = (body) => (body === 'cabhigh' ? 'crossover' : body === 'cabvan' ? 'minivan' : body);
+const builderOf = (body) => taxiBodies[body] ?? body;
 export const builder = {
   owner: 'cars',
   lods: [0, 1],
@@ -98,7 +98,7 @@ export const builder = {
       if (isBuilder(e.data, x2, z2, fx, fz, long, wide)) {
         continue;
       }
-      let tint = chance ? coloursNumber : tintOf(body, random());
+      let tint = tintOf(body, random());
       for (let i = 0; i < 5 && !chance; i++) {
         const shade = shadeOf(tint);
         if (
