@@ -13,6 +13,7 @@ import {
   sight,
 } from './numbers.ts';
 import { isPhone } from '../core/quality.ts';
+import { Grower } from '../core/grower.ts';
 
 const dryLandNumber = 0.12;
 const dryLandNumber2 = 2.4;
@@ -120,9 +121,14 @@ export function dryLandOf4(dry) {
   return table;
 }
 export function makeDryLand(near, wide, fn, fn2, fn3) {
-  const list = [];
-  const s = [];
-  const c = [];
+  // Phones keep each corner as four small whole numbers.
+  const whole = (value, step) => Math.max(-32767, Math.min(32767, Math.round(value / step)));
+  const list = new Grower(isPhone() ? Int16Array : Float32Array);
+  const corner = isPhone()
+    ? (x, y, z, at) => list.push(whole(x, numbersValue4), whole(y, numbersValue5), whole(z, numbersValue4), whole(at, 1))
+    : (x, y, z, at) => list.push(x, y, z, at);
+  const s = new Grower(Uint32Array);
+  const c = new Grower(Uint32Array);
   function fn4(t, i, a, l, u, list2, f, fn3, m = dryLandNumber) {
     const h = a / l;
     const count = list.length / 4;
@@ -162,7 +168,7 @@ export function makeDryLand(near, wide, fn, fn2, fn3) {
         for (let i3 = 0; i3 <= l; i3++) {
           const c = t + i3 * h;
           const l = i + i2 * h;
-          list.push(c, Math.max(0.9, u === stand && list2 === near ? fn2(c, l) : fn(c, l)) - m, l, u);
+          corner(c, Math.max(0.9, u === stand && list2 === near ? fn2(c, l) : fn(c, l)) - m, l, u);
         }
       }
       for (let i = 0; i < l; i++) {
@@ -233,16 +239,9 @@ export function makeDryLand(near, wide, fn, fn2, fn3) {
     }
   }
   return {
-    position: isPhone()
-      ? Int16Array.from(list, (e, t) =>
-          Math.max(
-            -32767,
-            Math.min(32767, Math.round(t % 4 == 3 ? e : e / (t % 4 == 1 ? numbersValue5 : numbersValue4))),
-          ),
-        )
-      : Float32Array.from(list),
-    dry: Uint32Array.from(s),
-    coast: Uint32Array.from(c),
+    position: list.done(),
+    dry: s.done(),
+    coast: c.done(),
   };
 }
 export function makeDryLand2(near, fn) {

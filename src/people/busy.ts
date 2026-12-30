@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { letGo } from '../core/let-go.ts';
 import { BridgeKind, RoadClass } from '../world/schema.ts';
 import { gridOf2 } from '../core/grid.ts';
 import { pattern } from './pattern.ts';
@@ -321,6 +322,8 @@ export function* makeBusy3(walked, graph, groundY) {
     list[first[to[i] + 1]++] = i;
   }
   const grid = yield* gridOf2(from2, cell);
+  // The boxes are worked out again from the ends when asked for: kept, they are the largest list here.
+  letGo(from2);
   const list2 = new Uint32Array(count);
   let C = 0;
   return {
@@ -356,8 +359,12 @@ export function* makeBusy3(walked, graph, groundY) {
               continue;
             }
             list2[item] = C;
-            const s = Math.max(from2[4 * item] - e, 0, e - from2[4 * item + 2]);
-            const c = Math.max(from2[4 * item + 1] - t, 0, t - from2[4 * item + 3]);
+            const x0 = x[from[item]];
+            const z0 = z[from[item]];
+            const x1 = x[to[item]];
+            const z1 = z[to[item]];
+            const s = Math.max(Math.min(x0, x1) - e, 0, e - Math.max(x0, x1));
+            const c = Math.max(Math.min(z0, z1) - t, 0, t - Math.max(z0, z1));
             if (s * s + c * c <= n * n) {
               list[i++] = item;
             }

@@ -2,6 +2,8 @@
 import { edmonton } from '../cities/edmonton.ts';
 import { shaders } from '../ride/controls.ts';
 import { controlNamesOf, controlNamesTable } from './control-names.ts';
+import { pace } from '../core/pace.ts';
+import { phoneCalm, phonePicture, setPhoneCalm, setPhonePicture } from '../core/phone-picture.ts';
 import { describeSetup } from './quality.ts';
 import { tiltOf, tiltOf3, tiltTable } from './tilt.ts';
 import '../core/preload.ts';
@@ -155,7 +157,27 @@ export function settingsOf(ctx, t) {
           ctx.bus.send('view', view);
         },
       ),
-      ...(ctx.quality.tier === 'phone' ? [] : [p]),
+      ...(ctx.quality.tier === 'phone'
+        ? [
+            fn(
+              'Picture',
+              [
+                ['light', 'Smooth'],
+                ['balanced', 'Balanced'],
+                ['sharp', 'Sharp'],
+              ],
+              phonePicture,
+              (name) => {
+                setPhonePicture(name);
+                ctx.bus.send('picture', name);
+              },
+            ),
+            fn('Save battery', f, phoneCalm, (calm) => {
+              setPhoneCalm(calm);
+              pace.rests(calm);
+            }),
+          ]
+        : [p]),
       fn(
         'Street and map',
         f,

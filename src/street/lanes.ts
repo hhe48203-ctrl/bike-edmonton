@@ -46,95 +46,219 @@ function makeLanes(strips) {
     side: Math.sign(strip.at),
   };
 }
-export function makeLanes2(city) {
-  const { nodes, edges, edgePoints, strips } = city.t;
-  const edges2 = [];
-  const from = Array.from(
-    {
-      length: nodes.rows,
-    },
-    () => [],
-  );
-  const list = new Float32Array(edgePoints.xyz.length / 3);
-  const list2 = [];
-  const list3 = [];
-  for (let i = 0; i < edges.rows; i++) {
-    const point = edges.point[i];
-    const point2 = edges.point[i + 1];
-    const points = new Float32Array((point2 - point) * 3);
-    for (let i = 0; i < points.length; i++) {
-      points[i] = edgePoints.xyz[3 * point + i] / 100;
+// The whole city's streets stay in memory for the whole ride. As plain objects they took some three
+// million heap entries, which phones ran short of and every garbage collection had to walk. An edge or a
+// node is therefore only its number; the rest is read out of the map's own columns when asked for.
+function makeEdges(city, points, along) {
+  const { edges, strips } = city.t;
+  const lanes = (edge, dir) => {
+    let count = 0;
+    for (let i = edges.strip[edge]; i < edges.strip[edge + 1]; i++) {
+      if ((strips.kind[i] === Strip.Travel || strips.kind[i] === Strip.Bus) && Math.sign(strips.dir[i]) === dir) {
+        count++;
+      }
     }
-    for (let i2 = 1; i2 < point2 - point; i2++) {
-      const point2 = points[3 * i2 - 3];
-      const point3 = points[3 * i2 - 1];
-      const point4 = points[3 * i2];
-      const point5 = points[3 * i2 + 2];
-      list[point + i2] = list[point + i2 - 1] + Math.hypot(point4 - point2, point5 - point3);
-      list2.push(i, i2 - 1);
-      list3.push(
-        Math.min(point2, point4),
-        Math.min(point3, point5),
-        Math.max(point2, point4),
-        Math.max(point3, point5),
-      );
+    return count;
+  };
+  const wide = (edge, kind, side) => {
+    let sum = 0;
+    for (let i = edges.strip[edge]; i < edges.strip[edge + 1]; i++) {
+      if (strips.kind[i] === kind && Math.sign(strips.at[i]) === side) {
+        sum += strips.width[i] / 100;
+      }
     }
-    const strips2 = [];
-    for (let strip = edges.strip[i]; strip < edges.strip[i + 1]; strip++) {
-      strips2.push({
-        kind: strips.kind[strip],
-        dir: Math.sign(strips.dir[strip]),
-        width: strips.width[strip] / 100,
-        at: strips.at[strip] / 100,
-      });
+    return sum;
+  };
+  class Edge {
+    constructor(index) {
+      this.index = index;
     }
-    const fn = (e) =>
-      strips2.filter((strip) => (strip.kind === Strip.Travel || strip.kind === Strip.Bus) && strip.dir === e).length;
-    const fn2 = (e, t) => strips2.reduce((sum, r) => (r.kind === e && Math.sign(r.at) === t ? sum + r.width : sum), 0);
-    const { bike, side } = makeLanes(strips2);
-    const flag = edges.flags[i];
-    edges2.push({
-      index: i,
-      from: edges.from[i],
-      to: edges.to[i],
-      name: city.strings[edges.name[i]],
-      cls: edges.cls[i],
-      width: edges.width[i] / 100,
-      length: point2 > point ? list[point2 - 1] : 0,
-      lanesForward: fn(1),
-      lanesBack: fn(-1),
-      bike,
-      bikeSide: side,
-      parkLeft: fn2(Strip.Parking, -1),
-      parkRight: fn2(Strip.Parking, 1),
-      walkLeft: fn2(Strip.Pavement, -1),
-      walkRight: fn2(Strip.Pavement, 1),
-      surface: surfaceOf(Ground.Roadway, edges.surface[i]),
-      bridge: (flag & RoadFlag.Bridge) !== 0,
-      tunnel: (flag & RoadFlag.Tunnel) !== 0,
-      bikes: (flag & RoadFlag.NoBikes) === 0,
-      bus: (flag & RoadFlag.Busway) !== 0 || strips2.some((strip) => strip.kind === Strip.Bus),
-      cars: edges.traffic[i] / 255,
-      feet: edges.foot[i] / 255,
-      strips: strips2,
-      points,
-    });
-    from[edges.from[i]].push(i);
-    if (edges.to[i] !== edges.from[i]) {
-      from[edges.to[i]].push(i);
+    get from() {
+      return edges.from[this.index];
+    }
+    get to() {
+      return edges.to[this.index];
+    }
+    get name() {
+      return city.strings[edges.name[this.index]];
+    }
+    get cls() {
+      return edges.cls[this.index];
+    }
+    get width() {
+      return edges.width[this.index] / 100;
+    }
+    get length() {
+      const end = edges.point[this.index + 1];
+      return end > edges.point[this.index] ? along[end - 1] : 0;
+    }
+    get surface() {
+      return surfaceOf(Ground.Roadway, edges.surface[this.index]);
+    }
+    get bridge() {
+      return (edges.flags[this.index] & RoadFlag.Bridge) !== 0;
+    }
+    get tunnel() {
+      return (edges.flags[this.index] & RoadFlag.Tunnel) !== 0;
+    }
+    get bikes() {
+      return (edges.flags[this.index] & RoadFlag.NoBikes) === 0;
+    }
+    get bus() {
+      if ((edges.flags[this.index] & RoadFlag.Busway) !== 0) {
+        return true;
+      }
+      for (let i = edges.strip[this.index]; i < edges.strip[this.index + 1]; i++) {
+        if (strips.kind[i] === Strip.Bus) {
+          return true;
+        }
+      }
+      return false;
+    }
+    get cars() {
+      return edges.traffic[this.index] / 255;
+    }
+    get feet() {
+      return edges.foot[this.index] / 255;
+    }
+    /** A view of the shared points. Do not write to it. */
+    get points() {
+      return points.subarray(3 * edges.point[this.index], 3 * edges.point[this.index + 1]);
+    }
+    /** What lies across the street, each strip with its place in the list. Made anew each time. */
+    get strips() {
+      const first = edges.strip[this.index];
+      const list = [];
+      for (let i = first; i < edges.strip[this.index + 1]; i++) {
+        list.push({
+          index: i - first,
+          kind: strips.kind[i],
+          dir: Math.sign(strips.dir[i]),
+          width: strips.width[i] / 100,
+          at: strips.at[i] / 100,
+        });
+      }
+      return list;
+    }
+    get lanesForward() {
+      return lanes(this.index, 1);
+    }
+    get lanesBack() {
+      return lanes(this.index, -1);
+    }
+    get bike() {
+      for (let i = edges.strip[this.index]; i < edges.strip[this.index + 1]; i++) {
+        if (strips.kind[i] === Strip.Bike) {
+          return makeLanes(this.strips).bike;
+        }
+      }
+      return 'none';
+    }
+    get bikeSide() {
+      return makeLanes(this.strips).side;
+    }
+    get parkLeft() {
+      return wide(this.index, Strip.Parking, -1);
+    }
+    get parkRight() {
+      return wide(this.index, Strip.Parking, 1);
+    }
+    get walkLeft() {
+      return wide(this.index, Strip.Pavement, -1);
+    }
+    get walkRight() {
+      return wide(this.index, Strip.Pavement, 1);
     }
   }
-  const nodes2 = from.map((edges, index) => ({
-    x: nodes.xz[2 * index] / 100,
-    y: nodes.y[index] / 100,
-    z: nodes.xz[2 * index + 1] / 100,
-    signal: (nodes.flags[index] & Control.Signal) !== 0,
-    edges,
-  }));
-  const from2 = Uint32Array.from(list2);
-  const from3 = Float32Array.from(list3);
+  const list = Array(edges.rows);
+  for (let i = 0; i < edges.rows; i++) {
+    list[i] = new Edge(i);
+  }
+  return list;
+}
+function makeNodes(city) {
+  const { nodes, edges } = city.t;
+  const first = new Uint32Array(nodes.rows + 1);
+  for (let i = 0; i < edges.rows; i++) {
+    first[edges.from[i] + 1]++;
+    if (edges.to[i] !== edges.from[i]) {
+      first[edges.to[i] + 1]++;
+    }
+  }
+  for (let i = 0; i < nodes.rows; i++) {
+    first[i + 1] += first[i];
+  }
+  const next = first.slice();
+  const meets = new Uint32Array(first[nodes.rows]);
+  for (let i = 0; i < edges.rows; i++) {
+    meets[next[edges.from[i]]++] = i;
+    if (edges.to[i] !== edges.from[i]) {
+      meets[next[edges.to[i]]++] = i;
+    }
+  }
+  class Node {
+    constructor(index) {
+      this.index = index;
+    }
+    get x() {
+      return nodes.xz[2 * this.index] / 100;
+    }
+    get y() {
+      return nodes.y[this.index] / 100;
+    }
+    get z() {
+      return nodes.xz[2 * this.index + 1] / 100;
+    }
+    get signal() {
+      return (nodes.flags[this.index] & Control.Signal) !== 0;
+    }
+    get edges() {
+      const list = [];
+      for (let i = first[this.index]; i < first[this.index + 1]; i++) {
+        list.push(meets[i]);
+      }
+      return list;
+    }
+  }
+  const list = Array(nodes.rows);
+  for (let i = 0; i < nodes.rows; i++) {
+    list[i] = new Node(i);
+  }
+  return list;
+}
+export function makeLanes2(city) {
+  const { edges, edgePoints } = city.t;
+  // Every edge's points in one array, and how far along its edge each point lies.
+  const points = new Float32Array(edgePoints.xyz.length);
+  for (let i = 0; i < points.length; i++) {
+    points[i] = edgePoints.xyz[i] / 100;
+  }
+  const list = new Float32Array(points.length / 3);
+  let count = 0;
+  for (let i = 0; i < edges.rows; i++) {
+    count += Math.max(0, edges.point[i + 1] - edges.point[i] - 1);
+  }
+  // A piece of street between two points: its edge, its first point and its box.
+  const from2 = new Uint32Array(count * 2);
+  const from3 = new Float32Array(count * 4);
+  for (let i = 0, piece = 0; i < edges.rows; i++) {
+    for (let point = edges.point[i] + 1; point < edges.point[i + 1]; point++, piece++) {
+      const x0 = points[3 * point - 3];
+      const z0 = points[3 * point - 1];
+      const x1 = points[3 * point];
+      const z1 = points[3 * point + 2];
+      list[point] = list[point - 1] + Math.hypot(x1 - x0, z1 - z0);
+      from2[2 * piece] = i;
+      from2[2 * piece + 1] = point - 1;
+      from3[4 * piece] = Math.min(x0, x1);
+      from3[4 * piece + 1] = Math.min(z0, z1);
+      from3[4 * piece + 2] = Math.max(x0, x1);
+      from3[4 * piece + 3] = Math.max(z0, z1);
+    }
+  }
+  const edges2 = makeEdges(city, points, list);
+  const nodes2 = makeNodes(city);
   const grid = gridOf(from3, cell, (e, t, n, r) => {
-    const points = edges2[from2[2 * e]].points;
     const o = 3 * from2[2 * e + 1];
     return isGrid(points[o], points[o + 2], points[o + 3], points[o + 5], 0.1, t, n, r);
   });
@@ -170,7 +294,6 @@ export function makeLanes2(city) {
               ) {
                 const item = grid.items[start];
                 const from = from2[2 * item];
-                const points = edges2[from].points;
                 const m = 3 * from2[2 * item + 1];
                 const point = points[m + 3] - points[m];
                 const point2 = points[m + 5] - points[m + 2];
@@ -196,10 +319,9 @@ export function makeLanes2(city) {
       if (edge < 0) {
         return false;
       }
-      const points = edges2[edge].points;
       const point = points[u + 3] - points[u];
       const point2 = points[u + 5] - points[u + 2];
-      const C = edges.point[edge] + u / 3;
+      const C = u / 3;
       yaw.edge = edge;
       yaw.distance = Math.sqrt(c);
       yaw.s = list[C] + (list[C + 1] - list[C]) * f;
@@ -211,7 +333,6 @@ export function makeLanes2(city) {
       return true;
     },
     at(x, y, z, yaw) {
-      const points = edges2[x].points;
       const point = edges.point[x];
       const l = edges.point[x + 1] - 1;
       let point2 = point;
@@ -224,8 +345,8 @@ export function makeLanes2(city) {
           d = e;
         }
       }
-      const f = 3 * (point2 - point);
-      const p = 3 * (d - point);
+      const f = 3 * point2;
+      const p = 3 * d;
       const m = list[d] - list[point2];
       let h = m > 0 ? (y - list[point2]) / m : 0;
       h = h < 0 ? 0 : h > 1 ? 1 : h;
@@ -263,7 +384,6 @@ export function makeLanes2(city) {
             ) {
               continue;
             }
-            const points = edges2[from].points;
             const u = 3 * from2[2 * item + 1];
             const point = points[u + 3] - points[u];
             const point2 = points[u + 5] - points[u + 2];

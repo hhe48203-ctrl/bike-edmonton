@@ -22,7 +22,8 @@ import { blocksOf, getCtx, gpuBlocksOf9 } from './gpu-blocks.ts';
 import { EYE_HEIGHT, spotOf } from './eye.ts';
 import { Kinds2 } from './cull/kinds.ts';
 import { makeScene } from './scene.ts';
-import { lightenForPhone, phoneRatio } from './anisotropy.ts';
+import { lightenForPhone } from './anisotropy.ts';
+import { phoneRatio } from './phone-picture.ts';
 import { isPlain, watchForRefusals } from './plain.ts';
 import { FILM_M3, FILM_M3_PIXELS, makeQuality } from './tiers.ts';
 import { randomOf } from './random.ts';
@@ -237,7 +238,7 @@ export async function start(search) {
     const ratio = Math.min(
       devicePixelRatio || 1,
       quality.m3 ? Math.sqrt(FILM_M3_PIXELS / (clientWidth * clientHeight)) : Infinity,
-      quality.tier === 'phone' ? phoneRatio(clientWidth, clientHeight, quality.ratio) : quality.ratio,
+      quality.tier === 'phone' ? phoneRatio(clientWidth, clientHeight) : quality.ratio,
     );
     const ratio2 = beside ? Math.max(Math.min(1, ratio), ratio * pace.shown) : ratio;
     renderer.setPixelRatio(ratio2);
@@ -247,6 +248,7 @@ export async function start(search) {
     A.size?.(clientWidth, clientHeight, ratio2);
   }
   addEventListener('resize', fit);
+  ctx.bus.on('picture', fit);
   fit();
   const sheet = makeJump(ctx);
   const option = options2.get('patience');

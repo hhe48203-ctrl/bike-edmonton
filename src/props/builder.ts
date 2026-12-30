@@ -498,10 +498,11 @@ function buildFurniture(tile, out) {
   const fn = (a) => {
     const x = points.xz[2 * a] / 100;
     const z = points.xz[2 * a + 1] / 100;
-    if (inGap(x, z, Thing[points.kind[a]])) {
+    const c = points.kind[a];
+    // The map can hold kinds of things this game has no name for.
+    if (!(c in Thing) || inGap(x, z, Thing[c])) {
       return;
     }
-    const c = points.kind[a];
     const fn = builderTable3[c];
     const yaw = (points.yaw[a] * Math.PI) / 32768;
     if (!fn || (c !== Thing.Signal && builderOf2(tile, x, z)) || (promise2.has(c) && isBuilder(tile, x, z))) {

@@ -46,7 +46,7 @@ Links such as `?fly=whyte` still fly straight to a landmark. Resuming a saved ri
 
 Touch screens and gamepads work too. Holding `W` without steering follows the road by itself.
 
-If it runs slowly, choose a lower picture quality in Menu → Settings. A current browser with hardware graphics acceleration and WebGPU or WebGL2 is required; Chrome with WebGPU looks best. If the city does not open, check that graphics acceleration is enabled or try another current browser.
+If it runs slowly, choose a lower picture quality in Menu → Settings. On phones and tablets, choose **Smooth** under Picture; **Save battery** draws half as many pictures a second and keeps the phone cooler. Both take effect at once. A current browser with hardware graphics acceleration and WebGPU or WebGL2 is required; Chrome with WebGPU looks best. If the city does not open, check that graphics acceleration is enabled or try another current browser.
 
 ## Help recreate Edmonton
 

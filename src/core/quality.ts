@@ -17,6 +17,10 @@ export const workerCount = (e, t = 2, n = 1) =>
 export const coreCount = () =>
   Number(typeof location !== 'undefined' && /[?&]cores=(\d+)/.exec(location.search)?.[1]) ||
   Math.max(qualityValue ? 6 : 0, navigator.hardwareConcurrency || 4);
+// Chrome says how much memory there is, in rounded gigabytes; Safari doesn't, and learns it from a crash.
+function hasLittleMemory() {
+  return navigator.deviceMemory <= 4;
+}
 function readSmallPhone() {
   const e = 'ride.up';
   const t = 'ride.small';
@@ -39,8 +43,8 @@ function readSmallPhone() {
       sessionStorage.removeItem(e);
     });
     addEventListener('pageshow', fn);
-    return sessionStorage.getItem(t) !== null || /[?&]falls=1/.test(location.search);
+    return hasLittleMemory() || sessionStorage.getItem(t) !== null || /[?&]falls=1/.test(location.search);
   } catch {
-    return false;
+    return hasLittleMemory();
   }
 }

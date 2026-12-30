@@ -106,7 +106,7 @@ for (const edge of graph.edges.slice().sort((a, b) => placeOf(a) - placeOf(b))) 
       .filter((lane) => lane.dir === dir)
       .forEach((lane, i) => {
         if (!isDrawn(lane)) {
-          (found[edge.index] ??= []).push(edge.strips.indexOf(strips[i]));
+          (found[edge.index] ??= []).push(strips[i].index);
           count++;
         }
       });

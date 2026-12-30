@@ -62,11 +62,19 @@ class Pace {
   }
   pairs = false;
   cool = false;
+  calm = false;
   due(e, t = false) {
     return e > (t ? this.beats / 2 - 0.5 : this.beats - 0.5) * this.beat;
   }
   keep(fixed) {
     this.fixed = fixed;
+  }
+  /** Half as many pictures a second, for the battery and for a phone that gets hot. */
+  rests(calm) {
+    this.calm = calm;
+    this.beats = this.usual();
+    this.home = -1;
+    this.forget();
   }
   forget() {
     this.n = 0;
@@ -155,7 +163,7 @@ class Pace {
     this.good++;
     const beats2 = this.pairs ? this.beats >> 1 : this.beats - 1;
     const beats3 = beats2 * this.beat;
-    return beats2 && c < beats3 * 0.7 && !(this.cool && beats3 < 11)
+    return beats2 && c < beats3 * 0.7 && !(this.cool && beats3 < (this.calm ? 30 : 11))
       ? (beats3 < 15
           ? s > 0 && s < beats3 * 0.6 && this.good > 1
           : t
@@ -184,7 +192,7 @@ class Pace {
     return true;
   }
   usual() {
-    return this.cool ? Math.max(1, Math.ceil(15 / this.beat)) : Math.max(1, Math.floor(17.5 / this.beat));
+    return Math.max(1, this.cool ? Math.ceil((this.calm ? 30 : 15) / this.beat) : Math.floor(17.5 / this.beat));
   }
   go(size) {
     return size !== this.size && ((this.size = size), (this.rest = rest), true);

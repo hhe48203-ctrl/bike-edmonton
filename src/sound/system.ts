@@ -43,8 +43,9 @@ export const system = {
       doSystem(ctx).catch((error) => {
         console.warn('The sound did not start, the game goes on without.', error);
       });
-      if (rider?.state === 'suspended' && !document.hidden) {
-        rider.resume();
+      // A call or Siri leaves the sound 'interrupted' on iOS, not 'suspended'.
+      if (rider && rider.state !== 'running' && rider.state !== 'closed' && !document.hidden) {
+        rider.resume().catch(() => {});
       }
     };
     bus.on('gesture', fn);

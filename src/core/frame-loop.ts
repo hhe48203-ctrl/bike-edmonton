@@ -3,6 +3,7 @@ import { stopWith } from '../ui/cover-screen.ts';
 import { loading } from './loading.ts';
 import { isPhone } from './quality.ts';
 import { pace } from './pace.ts';
+import { phoneCalm } from './phone-picture.ts';
 import { RideSlices } from './ride-slices.ts';
 import { makeStillness } from './stillness.ts';
 import { noteTrouble } from './troubles.ts';
@@ -62,6 +63,9 @@ export async function runLoop(out) {
   };
   ctx.bus.on('jump', fn);
   pace.cool = ctx.quality.tier === 'phone';
+  if (pace.cool) {
+    pace.rests(phoneCalm());
+  }
   const A = pace.cool ? makeStillness(ctx) : null;
   pace.pairs = !!ctx.picture.between && ctx.options.get('between') !== '0';
   const j = Number(ctx.options.get('scale') ?? 0);
