@@ -6,6 +6,7 @@ import { materialOf3 } from './material.ts';
 import { from, kindsList } from './kinds.ts';
 import { tintOf } from './colours.ts';
 import { doCars } from './cars.ts';
+import { makeTaxis, taxiPicture } from './taxi.ts';
 import { packingOf } from './packing.ts';
 import { edmonton } from '../cities/edmonton.ts';
 import { makeProp } from '../core/props/levels-of-detail.ts';
@@ -71,14 +72,16 @@ export const system = {
         voice.unshift(...backend.get(e));
       }
     }
-    ctx.materials.make('cars.parked', () => materialOf3(ctx, i, false));
-    ctx.materials.make('cars.moving', () => materialOf3(ctx, i, true));
+    makeTaxis(backend2);
+    const taxis = taxiPicture(t);
+    ctx.materials.make('cars.parked', () => materialOf3(ctx, i, taxis, false));
+    ctx.materials.make('cars.moving', () => materialOf3(ctx, i, taxis, true));
     const material = ctx.materials.get('cars.parked');
     const material2 = ctx.materials.get('cars.moving');
     for (const t of new Set([
       ...kindsList.map((e) => e[0]),
       'cab',
-      'cabhigh',
+      'cabhatch',
       'cabvan',
       'bus',
       'ambulance',

@@ -27,9 +27,9 @@ export const from = [
   makeKinds('pickup', 'car', 2),
   makeKinds('coupe', 'car', 1),
   makeKinds('compact', 'car', 0.5),
-  makeKinds('cab', 'taxi', 5),
-  makeKinds('cabhigh', 'taxi', 6),
-  makeKinds('cabvan', 'taxi', 2),
+  makeKinds('cab', 'taxi', 6),
+  makeKinds('cabhatch', 'taxi', 4),
+  makeKinds('cabvan', 'taxi', 3),
   makeKinds('panelvan', 'van', 1),
   makeKinds('box', 'truck', 5),
   makeKinds('refuse', 'truck', 1),
@@ -62,7 +62,7 @@ export const kindsList2 = [
   ['pickup', 1],
 ];
 export const kindsList3 = [
-  ['cab', 5],
-  ['cabhigh', 6],
-  ['cabvan', 2],
+  ['cab', 6],
+  ['cabhatch', 4],
+  ['cabvan', 3],
 ];
