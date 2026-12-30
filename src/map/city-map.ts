@@ -1,6 +1,7 @@
 // @ts-nocheck
 import { Vector3 } from 'three/webgpu';
 import { openCredits } from '../ui/credits.ts';
+import { startLink } from '../places/start-places.ts';
 
 const textContent = `
 .map{position:absolute;inset:0;overflow:hidden;color:#f6f3ec;font:500 13px/1.3 Figtree,system-ui,sans-serif;user-select:none;-webkit-user-select:none;transition:opacity .45s ease-out}
@@ -43,8 +44,15 @@ const textContent = `
 .map-landing form{display:flex;align-items:stretch;gap:6px;padding:6px;background:#102632f5;border-radius:30px;box-shadow:0 5px 24px #081e3040}
 .map-landing select,.map-landing button{font:600 16px/1.2 Figtree,system-ui,sans-serif;border:none;color:inherit;cursor:pointer;border-radius:30px}
 .map-landing select{min-width:0;flex:1;background:#122936;padding:0 10px;color-scheme:dark}
-.map-landing button{padding:0 19px;height:44px;color:#142c34;background:#ffda80}
-.map-landing button:hover{background:#ffe9ad}
+.map-landing form button{padding:0 19px;height:44px;color:#142c34;background:#ffda80}
+.map-landing form button:hover{background:#ffe9ad}
+.map-share{position:relative;width:max-content;max-width:100%;margin:4px auto 0}
+.map-share button{height:44px;padding:0 12px;background:none;font-size:14px;text-decoration:underline;text-underline-offset:3px;text-shadow:0 1px 4px #000}
+.map-share button:hover{color:#ffe9ad}
+.map-landing .map-share p{display:block;position:absolute;left:100%;top:0;margin:0 0 0 6px;line-height:44px}
+.map-landing .map-share.failed p{position:static;line-height:1.4}
+.map-share input{display:none;width:400px;max-width:100%;height:44px;margin-top:6px;padding:0 12px;border:0;border-radius:8px;background:#102632f5;color:inherit;font:500 16px/1.2 Figtree,system-ui,sans-serif;user-select:text;-webkit-user-select:text}
+.map-share.failed input{display:block}
 .map-landing :focus-visible{outline:2px solid white;outline-offset:1px}
 @media(max-height:480px){.map-landing{bottom:calc(10px + env(safe-area-inset-bottom));width:min(390px,76vw)}.map-landing p{display:none}.map-landing h2{font-size:18px;margin-bottom:6px}.map.choosing~.map-note{bottom:auto;top:6px;left:10px;right:auto}}
 `;
@@ -150,11 +158,50 @@ export class CityMap {
     select.value = start.place;
     rootOf('button', '', form, 'Land here').type = 'submit';
     // Let native keyboard and touch controls work without steering the bike.
-    form.addEventListener('keydown', event => event.stopPropagation());
+    this.chooser.addEventListener('keydown', event => event.stopPropagation());
     this.startSelect = select;
     form.onsubmit = event => {
       event.preventDefault();
       this.land();
+    };
+    this.offerLink(select);
+  }
+  offerLink(select) {
+    const share = rootOf('div', 'map-share', this.chooser);
+    const copy = rootOf('button', '', share, 'Copy link to this place');
+    copy.type = 'button';
+    const said = rootOf('p', '', share);
+    said.setAttribute('role', 'status');
+    const link = rootOf('input', '', share);
+    link.readOnly = true;
+    link.setAttribute('aria-label', 'Link to this place');
+    link.onfocus = () => link.select();
+    // Touch screens copy from the long-press menu, which the page blocks elsewhere.
+    link.addEventListener('contextmenu', event => event.stopPropagation());
+    const reset = () => {
+      share.classList.remove('failed');
+      said.textContent = '';
+    };
+    select.addEventListener('change', reset);
+    copy.onclick = async () => {
+      const place = select.value;
+      reset();
+      let copied = true;
+      try {
+        await navigator.clipboard.writeText(startLink(place));
+      } catch {
+        copied = false;
+      }
+      // The choice may have changed while the browser asked for permission.
+      if (select.value !== place) return;
+      if (copied) {
+        said.textContent = 'Copied';
+      } else {
+        said.textContent = 'Could not copy automatically. Copy this link:';
+        link.value = startLink(place);
+        share.classList.add('failed');
+        link.focus();
+      }
     };
   }
   land() {

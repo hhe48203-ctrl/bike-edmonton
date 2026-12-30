@@ -28,7 +28,7 @@ Start at [Whyte Avenue](https://bike-edmonton.pages.dev/?fly=whyte), [University
 
 ## First landing
 
-After the animated river valley fades, the map waits for you. Click or tap a street or a place label to fly there. To choose from all 15 starting places, use the list and select **Land here**. You can also press Enter from the map to use the selected place. Press M during a ride to reopen the map.
+After the animated river valley fades, the map waits for you. Click or tap a street or a place label to fly there. To choose from all 15 starting places, use the list and select **Land here**. You can also press Enter from the map to use the selected place. **Copy link to this place** copies a link that starts at the selected place. Press M during a ride to reopen the map.
 
 Links such as `?fly=whyte` still fly straight to a landmark. Resuming a saved ride skips the picker.
 

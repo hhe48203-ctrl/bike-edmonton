@@ -14,6 +14,8 @@ export function nearestDock(stations, x, z) {
   }
   return station;
 }
+// Built from the page address alone, so no other query parameters are shared.
+export const startLink = (place) => `${location.origin}${location.pathname}?fly=${encodeURIComponent(place)}`;
 export function startPlaces(data, stations, world) {
   const list = [];
   const onStreets = landsOnStreets(world);
