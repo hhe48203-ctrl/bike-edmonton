@@ -1,5 +1,6 @@
 // @ts-nocheck
 import { earcutOf } from '../core/earcut.ts';
+import { Grower } from '../core/grower.ts';
 import { Material, RoofShape, Style } from '../world/schema.ts';
 import { ringsOf4 } from '../buildings/rings.ts';
 import { makeLook } from '../buildings/curtain-looks.ts';
@@ -201,11 +202,68 @@ function crownsOf4(xz, point, point2, r) {
   }
   return ring;
 }
-function makeCrowns(changed) {
-  let t = 0;
-  for (const n of changed) {
-    t += n.ring.length;
+const FRONT = 28;
+/** The buildings between being read and being drawn (which empties the list), as numbers: as objects, a city of them fills a phone's worker. */
+export class Fronts {
+  length = 0;
+  points = 0;
+  numbers = new Grower(Float64Array);
+  rings = new Grower(Float64Array);
+  starts = new Grower(Uint32Array);
+  push(...fronts) {
+    for (const t of fronts) {
+      this.length++;
+      this.starts.push(this.points);
+      this.points += t.ring.length;
+      for (const point of t.ring) {
+        this.rings.push(point[0], point[1]);
+      }
+      this.numbers.push(t.id, t.stand, t.x, t.z, t.wide, t.street, t.base, t.top, t.crown, t.roof, t.kind, t.seed);
+      this.numbers.push(t.glassy ? 1 : 0, t.inner ? 1 : 0, ...t.wall, ...t.pane, ...t.cover, ...t.bays);
+    }
   }
+  clear() {
+    this.length = this.points = 0;
+    this.numbers = this.rings = this.starts = null;
+  }
+  height(i) {
+    const { numbers } = this;
+    const at = i * FRONT;
+    return numbers.at(at + 7) + numbers.at(at + 8) - numbers.at(at + 5);
+  }
+  get(i) {
+    const n = (field) => this.numbers.at(i * FRONT + field);
+    const from = this.starts.at(i);
+    const to = i + 1 < this.length ? this.starts.at(i + 1) : this.points;
+    const ring = [];
+    for (let point = from; point < to; point++) {
+      ring.push([this.rings.at(point * 2), this.rings.at(point * 2 + 1)]);
+    }
+    return {
+      id: n(0),
+      stand: n(1),
+      ring,
+      x: n(2),
+      z: n(3),
+      wide: n(4),
+      street: n(5),
+      base: n(6),
+      top: n(7),
+      crown: n(8),
+      roof: n(9),
+      kind: n(10),
+      seed: n(11),
+      glassy: n(12) === 1,
+      inner: n(13) === 1,
+      wall: [n(14), n(15), n(16)],
+      pane: [n(17), n(18), n(19), n(20)],
+      cover: [n(21), n(22), n(23)],
+      bays: [n(24), n(25), n(26), n(27)],
+    };
+  }
+}
+function makeCrowns(changed) {
+  const t = changed.points;
   const n = 1 << Math.ceil(Math.log2(t * 2 + 16));
   const list = new Int32Array(n);
   const list2 = new Float64Array(t + 1);
@@ -221,7 +279,8 @@ function makeCrowns(changed) {
     return o;
   };
   let l = 0;
-  for (const t of changed) {
+  for (let i = 0; i < changed.length; i++) {
+    const t = changed.get(i);
     if (t.base > t.street + 1) {
       continue;
     }
@@ -250,8 +309,10 @@ function makeCrowns(changed) {
 export function doCrowns2(changed, square) {
   const n = makeCrowns(changed);
   const fn = (front) => front.top + front.crown - front.street;
-  changed.sort((a, b) => fn(b) - fn(a));
-  for (const a of changed) {
+  const heights = Float64Array.from({ length: changed.length }, (_, i) => changed.height(i));
+  const order = Uint32Array.from(heights, (_, i) => i).sort((i, j) => heights[j] - heights[i] || i - j);
+  for (const i of order) {
+    const a = changed.get(i);
     const square2 = square(a.x, a.z);
     square2.block(fn(a), a.top + a.crown);
     square2.stand = a.stand;
@@ -261,6 +322,7 @@ export function doCrowns2(changed, square) {
     doCrowns3(square2, a.ring, a.base, top, a.wall, a.bays, n, a.pane);
     drawCrowns(square2, a, top);
   }
+  changed.clear();
 }
 function doCrowns3(pen, ring, base, top, wall, bays, o, pane = wallListsList) {
   for (let i = 0; i < ring.length; i++) {

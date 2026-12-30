@@ -1,7 +1,7 @@
 // @ts-nocheck
 import '../core/fast-hypot.ts';
 import { makePacks4 } from '../world/packs.ts';
-import { doCrowns, doCrowns2 } from './crowns.ts';
+import { Fronts, doCrowns, doCrowns2 } from './crowns.ts';
 import { makeReliefs } from './reliefs.ts';
 import { letGoAll } from '../core/let-go.ts';
 import { doPack } from './pack.ts';
@@ -18,7 +18,7 @@ self.onmessage = async ({ data }) => {
     if (data.job === 'landmarks') {
       scenery = (await import('./scenery.ts')).scenery(t, square, ...data.share);
     } else {
-      const changed = [];
+      const changed = new Fronts();
       const known = await standIns();
       for (const city of await Promise.all(data.far.map(makePacks4))) {
         doCrowns(
@@ -33,7 +33,6 @@ self.onmessage = async ({ data }) => {
         letGoAll(city.t);
       }
       doCrowns2(changed, square);
-      changed.length = 0;
     }
     await doPack(postMessage, done(), scenery);
   } catch (error) {

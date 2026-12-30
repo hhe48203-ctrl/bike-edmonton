@@ -67,7 +67,16 @@ export async function loadBridges(files) {
   if (files.has(TRACKS)) {
     addTracks(await files.json(TRACKS), at);
   }
-  return (tx, tz) => tiles.get(key(tx, tz));
+  // Only the few tiles around the rider are ever built, but the pieces of all of them are hundreds of
+  // thousands of small arrays. They wait as text, which is a fraction of the size and one thing each.
+  for (const [at, tile] of tiles) {
+    const { materials: _, ...pieces } = tile;
+    tiles.set(at, JSON.stringify(pieces));
+  }
+  return (tx, tz) => {
+    const pieces = tiles.get(key(tx, tz));
+    return pieces && { ...JSON.parse(pieces), materials };
+  };
 }
 
 function addTracks({ runs = [], crossings = [], tracks = [] }, at) {

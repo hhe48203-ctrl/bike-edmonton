@@ -4,7 +4,7 @@ import { letGo, letGoAll } from '../core/let-go.ts';
 import { isPhone } from '../core/quality.ts';
 import { gunzipOf2 } from '../core/gunzip.ts';
 import { makePacks4 } from '../world/packs.ts';
-import { doCrowns, doCrowns2 } from './crowns.ts';
+import { Fronts, doCrowns, doCrowns2 } from './crowns.ts';
 import { makeReliefs } from './reliefs.ts';
 import { doPlainShapes, plainShapesOf4, plainShapesOf6, plainShapesOf7 } from './plain-shapes.ts';
 import {
@@ -48,14 +48,13 @@ self.onmessage = async ({ data }) => {
     switch (data.job) {
       case 'shore': {
         const t = makeReliefs(data.terrain.reliefs);
-        const changed = [];
+        const changed = new Fronts();
         const { square, done } = makeWallLists();
         (await Promise.all(data.shore.map(makePacks4))).forEach((city, index) => {
           doCrowns(city.t, t, null, index * 300000, changed);
           letGoAll(city.t);
         });
         doCrowns2(changed, square);
-        changed.length = 0;
         await doPack(postMessage, done(), [], index3);
         break;
       }
@@ -174,7 +173,7 @@ self.onmessage = async ({ data }) => {
       case 'sector': {
         const { sector } = data;
         try {
-          const changed = [];
+          const changed = new Fronts();
           const { square, done } = makeWallLists(2048);
           const { t } = await makePacks4(data.file);
           doCrowns(t, sectorGround, { notes: () => undefined }, 0, changed);

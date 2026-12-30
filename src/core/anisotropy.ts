@@ -2,9 +2,6 @@
 import { doMaterials2 } from './cull/materials.ts';
 
 const PHONE_ANISOTROPY = 3;
-const PHONE_PIXELS = 1300000;
-export const phoneRatio = (clientWidth, clientHeight, ratio) =>
-  Math.max(1, Math.min(ratio, Math.sqrt(PHONE_PIXELS / (clientWidth * clientHeight))));
 export function lightenForPhone(renderer) {
   renderer.depth = false;
   const { device, capabilities } = renderer.backend;

@@ -116,6 +116,7 @@ pointer-events:none;opacity:0;transition:opacity .2s}.fw-words.on{opacity:1}
 .touching { --lift: 0 0 2px #000d, 0 0 4px #000a, 0 1px 8px #0009, 0 0 20px #0008; --edge: 14px; font-size: 15px; }
 .touching .here { left: 10px; bottom: auto; top: 10px; gap: 11px; } .touching .here::before { inset: -30px -40px -40px; }
 .touching .dial { width: 72px; height: 72px; }
+.touching .picks button { min-height: 42px; padding: 8px 15px; } .touching .hours input { height: 42px; } .touching .hours input::-webkit-slider-thumb { width: 28px; height: 28px; margin-top: -11px; } .touching .hours input::-moz-range-thumb { width: 28px; height: 28px; } .touching .go { min-height: 42px; }
 .touching .line { max-width: calc(100vw - 176px); } .touching .line b { font-size: 16px; } .touching .line span { font-size: 13px; } .touching .line > * { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 6px 10px; margin: -6px -10px; } .touching .line span { margin-top: -10px; }
 .touching .card { bottom: auto; top: 104px; max-width: 86vw; }
 .touching .pace { right: 14px; bottom: auto; top: 62px; } .touching .pace b { font-size: 22px; } .touching .pace span { font-size: 12px; margin-left: 3px; }

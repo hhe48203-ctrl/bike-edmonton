@@ -23,7 +23,7 @@ const lanesOf = (strip) => strip.dir !== 0 && (strip.kind === Strip.Travel || st
 // `undrawn` lists lanes to keep traffic off, by edge: the places of their strips in `edge.strips`.
 export function makeLanes(graph, flags, groundY, undrawn = {}) {
   const { edges, nodes } = graph;
-  const isOpen = (edge, strip) => lanesOf(strip) && !undrawn[edge.index]?.includes(edge.strips.indexOf(strip));
+  const isOpen = (edge, strip) => lanesOf(strip) && !undrawn[edge.index]?.includes(strip.index);
   const fn = (edge) =>
     edge.cls <= RoadClass.Residential &&
     !promise.has(edge.name) &&
