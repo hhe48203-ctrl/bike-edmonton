@@ -1,11 +1,14 @@
 // @ts-nocheck
 import { Control, RoadClass, Strip } from '../world/schema.ts';
-import { Pieces, clamp, makePieces, makePieces2, makePieces3, piecesOf } from './pieces.ts';
+import { Pieces, clamp, makePieces, makePieces3, piecesOf, turnPieces } from './pieces.ts';
 
 const lanesNumber = 5;
 const lanesNumber2 = 3.2;
 const lanesNumber3 = 0.55;
 const lanesNumber4 = 2.45;
+// How tightly traffic turns at a junction, in metres.
+const RIGHT = 10;
+const LEFT = 14;
 const lanesTable = {
   [RoadClass.Motorway]: 17,
   [RoadClass.Trunk]: 14,
@@ -17,8 +20,10 @@ const lanesTable = {
 };
 const promise = new Set(['Washington Mews']);
 const lanesOf = (strip) => strip.dir !== 0 && (strip.kind === Strip.Travel || strip.kind === Strip.Bus);
-export function makeLanes(graph, flags, groundY) {
+// `undrawn` lists lanes to keep traffic off, by edge: the places of their strips in `edge.strips`.
+export function makeLanes(graph, flags, groundY, undrawn = {}) {
   const { edges, nodes } = graph;
+  const isOpen = (edge, strip) => lanesOf(strip) && !undrawn[edge.index]?.includes(edge.strips.indexOf(strip));
   const fn = (edge) =>
     edge.cls <= RoadClass.Residential &&
     !promise.has(edge.name) &&
@@ -64,7 +69,7 @@ export function makeLanes(graph, flags, groundY) {
     }
     return list;
   }
-  const list = fn4((edge, t) => fn(edge) && edge.strips.some((strip) => lanesOf(strip) && strip.dir === t));
+  const list = fn4((edge, t) => fn(edge) && edge.strips.some((strip) => isOpen(edge, strip) && strip.dir === t));
   const fn5 = (edge, t) =>
     edge.strips.some((strip) => strip.kind === Strip.Bike && (strip.dir === t || strip.dir === 0));
   const fn6 = (edge, t) =>
@@ -249,7 +254,9 @@ export function makeLanes(graph, flags, groundY) {
       });
     };
     for (const n of [1, -1]) {
-      const strips = edge.strips.filter((strip) => lanesOf(strip) && strip.dir === n).sort((a, b) => (b.at - a.at) * n);
+      const strips = edge.strips
+        .filter((strip) => (t ? lanesOf(strip) : isOpen(edge, strip)) && strip.dir === n)
+        .sort((a, b) => (b.at - a.at) * n);
       strip = strips[0];
       if (!t) {
         if (!(list[edge.index] & (n > 0 ? 1 : 2))) {
@@ -300,8 +307,8 @@ export function makeLanes(graph, flags, groundY) {
     after.path.at(0, 0, z2);
     z.yaw = before.yawOut;
     z2.yaw = after.yawIn;
-    const path = makePieces2(z, z2);
     const turn = piecesOf(after.yawIn - before.yawOut);
+    const path = turnPieces(z, z2, turn > 0 ? RIGHT : LEFT);
     const a = Math.sqrt((before.use === 'bike' ? 2 : 2.3) * makePieces3(path).radius);
     return {
       id: h++,

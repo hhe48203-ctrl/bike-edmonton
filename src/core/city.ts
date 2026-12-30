@@ -65,6 +65,7 @@ const cityTable = {
   [Ground.Pitch]: 'grass',
   [Ground.Water]: 'water',
 };
+const roadGrounds = new Set([Ground.Roadway, Ground.BusLane, Ground.BikeLane, Ground.Parking, Ground.Rail]);
 export async function cityOf2(files, movers) {
   const json = await files.json('world/manifest.json').catch(() => null);
   if (!json) {
@@ -650,6 +651,16 @@ function makeCity(manifest, city, movers, fn, walker = {}) {
     signals,
     stations: stations2,
     groundY,
+    // 1 where the ground is drawn as road or the map ends, 0 where it is not, and -1 where the map has
+    // not loaded.
+    isRoad(x, z) {
+      const walker = fn15(x, z);
+      if (!walker) {
+        return fn4(Math.floor(x / size), Math.floor(z / size)) ? -1 : 1;
+      }
+      const u = groundHeightOf3(walker.file.t, walker.areas, x, z);
+      return u >= 0 && roadGrounds.has(walker.file.t.areas.kind[u]) ? 1 : 0;
+    },
     tileData,
     async loadTile(tx, tz) {
       return (await fn12(Math.floor(tx / 8), Math.floor(tz / 8))) ? tileData(tx, tz) : null;

@@ -4,6 +4,7 @@ import { makeOut } from '../../core/make/make.ts';
 import { outlinesOf4 } from '../outlines.ts';
 import { drawQuad } from '../quads.ts';
 import { drawKit, kitOf, makeGlass } from './kit.ts';
+import { makeLooks } from '../pave.ts';
 import { surfaceSpec } from './trims.ts';
 
 const DOORS = [
@@ -17,7 +18,23 @@ const DOORS = [
 const WHITE = surfaceSpec('paint.gloss', [234, 233, 228], 0.25);
 const CONCRETE = surfaceSpec('concrete', [176, 174, 168], 0.5);
 
+// Only street sides come with the ground along them, but a house on a slope needs it all round.
+function groundSides(house) {
+  if (house.foot >= 1) {
+    return;
+  }
+  for (const side of house.sides) {
+    if (!side.seen) {
+      const x = (side.b[0] - side.a[0]) / side.length;
+      const z = (side.b[1] - side.a[1]) / side.length;
+      Object.assign(side, makeLooks(house.tile, side.a, x, z, side.length, side.nx, side.nz, house.base));
+    }
+  }
+}
+const isBuried = (side, x, w, y) => [x, x + w / 2, x + w].some((e) => side.pave(e) > y - 0.08);
+
 function plan(house) {
+  groundSides(house);
   const { random } = house;
   const tell = random('house');
   const garage = house.use === Use.Garage;
@@ -315,9 +332,13 @@ function drawFront(house, side, out) {
             continue;
           }
           const high = levels[i + 1] - levels[i];
+          const y = levels[i] + Math.min(0.95, high * 0.34);
+          if (isBuried(side, x - w / 2, w, y)) {
+            continue;
+          }
           list.push({
             x: x - w / 2,
-            y: levels[i] + Math.min(0.95, high * 0.34),
+            y,
             w,
             h: Math.min(1.3, high * 0.46),
             depth: 0.08,
@@ -334,7 +355,11 @@ function drawFront(house, side, out) {
       const pave = side.pave(length / 2);
       if (levels[0] - pave > 0.6) {
         for (const x of places) {
-          if (random.chance(0.5) && !taken.some(([a, b]) => x + 0.5 > a && x - 0.5 < b)) {
+          if (
+            random.chance(0.5) &&
+            !taken.some(([a, b]) => x + 0.5 > a && x - 0.5 < b) &&
+            !isBuried(side, x - 0.45, 0.9, pave + 0.12)
+          ) {
             list.push({
               x: x - 0.45,
               y: pave + 0.12,
@@ -401,10 +426,8 @@ function draw(house, sheet) {
       { x: side.a[0], y: house.base, z: side.a[1], yaw: side.yaw },
       sheet.lod === 2 ? house.far : house.wall,
     );
-    const start = Math.max(
-      house.foot >= 1 ? house.foot : side.seen ? side.start : -0.6,
-      side.hidden > 1 ? side.hidden - 0.3 : -1,
-    );
+    // A neighbour may stand lower than this house now does, so a wall it hides still goes down.
+    const start = house.foot >= 1 ? house.foot : side.low - 0.3;
     const { list, doors } = drawFront(house, side, out);
     if (start < house.roof - 0.05) {
       drawKit(out, 0, side.length, start, house.roof, sheet.lod === 2 ? [] : list);
