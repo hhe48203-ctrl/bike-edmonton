@@ -53,7 +53,7 @@ If it runs slowly, choose a lower picture quality in Menu → Settings. On phone
 Know a street that looks wrong, a missing campus building or a favourite place in the city? A screenshot and the name of the nearest public street or landmark are enough to get started. You do not need to write code.
 
 - [Report a bug](https://github.com/hhe48203-ctrl/bike-edmonton/issues/new?template=bug_report.md) or [suggest a landmark](https://github.com/hhe48203-ctrl/bike-edmonton/issues/new?template=landmark.md).
-- Browse [good first issues](https://github.com/hhe48203-ctrl/bike-edmonton/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) and read the [contribution guide](CONTRIBUTING.md) before sending a pull request.
+- Browse [good first issues](https://github.com/hhe48203-ctrl/bike-edmonton/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22), read the [contribution guide](CONTRIBUTING.md), or follow the [landmark modelling guide](docs/landmarks.md) before sending a pull request.
 - If you enjoyed the ride, a GitHub star helps other people find it.
 
 ## Run locally
