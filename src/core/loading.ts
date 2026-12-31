@@ -1,5 +1,6 @@
 // @ts-nocheck
 import { Vector3 } from 'three/webgpu';
+import { breathe, runToEnd } from './work.ts';
 
 export const loading = {
   version: 0,
@@ -45,6 +46,8 @@ export const loadingTable2 = {
 export function makeBus() {
   const byKey = new Map();
   let list = [];
+  let replay = null;
+  let isTelling = false;
   const fn = (e, t) => {
     try {
       e.hear(t);
@@ -52,6 +55,23 @@ export function makeBus() {
       console.error(error);
     }
   };
+  function* replayOf(list2) {
+    for (const [index, { type, e }] of list2.entries()) {
+      for (const unit of [...(byKey.get(type) ?? [])]) {
+        if (unit.since > index && !unit.live) {
+          fn(unit, e);
+          yield;
+        }
+      }
+    }
+  }
+  function runReplay() {
+    if (replay && !isTelling) {
+      const rest = replay;
+      replay = null;
+      runToEnd(rest);
+    }
+  }
   return {
     on(n, hear) {
       let list2 = byKey.get(n);
@@ -72,6 +92,8 @@ export function makeBus() {
       };
     },
     send(type, e) {
+      // What is new must not be overtaken by what is old.
+      runReplay();
       list?.push({
         type,
         e,
@@ -85,16 +107,20 @@ export function makeBus() {
         }
       }
     },
-    catchUp() {
-      const list2 = list ?? [];
+    /** Tells late listeners what they missed, one at a time with room for taps between them. */
+    async catchUp() {
+      replay = replayOf(list ?? []);
       list = null;
-      list2.forEach(({ type, e }, index) => {
-        for (const unit of [...(byKey.get(type) ?? [])]) {
-          if (unit.since > index && !unit.live) {
-            fn(unit, e);
-          }
+      while (replay) {
+        isTelling = true;
+        const { done } = replay.next();
+        isTelling = false;
+        if (done) {
+          replay = null;
+        } else {
+          await breathe();
         }
-      });
+      }
     },
   };
 }

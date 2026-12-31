@@ -1,6 +1,7 @@
 // @ts-nocheck
 import { Control, Ground, RoadFlag, Strip } from '../world/schema.ts';
-import { gridOf, isGrid } from '../core/grid.ts';
+import { gridOf2, isGrid } from '../core/grid.ts';
+import { runToEnd } from '../core/work.ts';
 import { surfaceOf } from './ground-height.ts';
 
 const cell = 32;
@@ -226,7 +227,8 @@ function makeNodes(city) {
   }
   return list;
 }
-export function makeLanes2(city) {
+export const makeLanes2 = (city) => runToEnd(makeLanes3(city));
+export function* makeLanes3(city) {
   const { edges, edgePoints } = city.t;
   // Every edge's points in one array, and how far along its edge each point lies.
   const points = new Float32Array(edgePoints.xyz.length);
@@ -256,9 +258,11 @@ export function makeLanes2(city) {
       from3[4 * piece + 3] = Math.max(z0, z1);
     }
   }
+  yield;
   const edges2 = makeEdges(city, points, list);
   const nodes2 = makeNodes(city);
-  const grid = gridOf(from3, cell, (e, t, n, r) => {
+  yield;
+  const grid = yield* gridOf2(from3, cell, (e, t, n, r) => {
     const o = 3 * from2[2 * e + 1];
     return isGrid(points[o], points[o + 2], points[o + 3], points[o + 5], 0.1, t, n, r);
   });

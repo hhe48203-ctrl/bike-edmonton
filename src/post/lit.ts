@@ -279,6 +279,8 @@ class Material extends MeshStandardNodeMaterial {
     })();
   }
 }
+import { mayDraw } from './pass.ts';
+
 export class Lit2 {
   scene = new Scene();
   quad;
@@ -314,6 +316,9 @@ export class Lit2 {
   }
   count = 0;
   draw(renderer, t, n) {
+    if (!mayDraw(this)) {
+      return;
+    }
     if (this.count++ % 120 == 0) {
       this.take(t);
     }

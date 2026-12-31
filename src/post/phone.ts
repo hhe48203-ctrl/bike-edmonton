@@ -21,7 +21,7 @@ import { Glare } from './glare.ts';
 import { Lit2 } from './lit.ts';
 import { Value } from './meter.ts';
 import { stream } from './motion.ts';
-import { Pass, same, same2, same3, same4 } from './pass.ts';
+import { Pass, passesHeld, same, same2, same3, same4, sparePasses } from './pass.ts';
 import { doTargets, outputsOf, renderTarget, renderTarget2, targetsTable, targetsTable2 } from './targets.ts';
 import { swizzlesValue } from '../core/swizzles.ts';
 import { doDerivatives } from './derivatives.ts';
@@ -137,6 +137,12 @@ export class Phone {
   }
   cut() {
     this.cutting = true;
+  }
+  sparing(on) {
+    sparePasses(on);
+  }
+  held() {
+    return passesHeld();
   }
   still(holding) {
     this.holding = holding;

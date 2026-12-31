@@ -5,6 +5,40 @@ export const same = (value) => value;
 export const same2 = (value) => value;
 export const same3 = (value) => value;
 export const same4 = (value) => value;
+const PASSES_MS = 40;
+const MOST_SKIPS = 8;
+const made = new WeakSet();
+const sparing = {
+  until: Infinity,
+  skips: 0,
+  held: false,
+};
+/** Under the cover a frame builds only so many new passes, so that the page goes on answering taps. */
+export function sparePasses(on) {
+  sparing.until = on ? performance.now() + PASSES_MS : Infinity;
+  if (on) {
+    sparing.held = false;
+  }
+}
+/** Whether the last sparing frame left passes out. */
+export const passesHeld = () => sparing.held;
+/** Whether a pass may be drawn now: always once it is made, else while this frame has time or after a few without. */
+export function mayDraw(pass) {
+  if (made.has(pass)) {
+    return true;
+  }
+  if (performance.now() > sparing.until) {
+    // Only the first pass left out counts, whatever number follow it in the same frame.
+    sparing.skips += sparing.held ? 0 : 1;
+    sparing.held = true;
+    if (sparing.skips <= MOST_SKIPS) {
+      return false;
+    }
+  }
+  sparing.skips = 0;
+  made.add(pass);
+  return true;
+}
 export class Pass {
   quad;
   material = new NodeMaterial();
@@ -46,6 +80,9 @@ export class Pass {
     return compileAsync;
   }
   draw(renderer, t = this.target) {
+    if (!mayDraw(this)) {
+      return;
+    }
     renderer.setRenderTarget(t);
     const autoClear = renderer.autoClear;
     renderer.autoClear = !this.onto;

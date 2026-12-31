@@ -1,5 +1,6 @@
 // @ts-nocheck
 import { Control, RoadClass, Strip } from '../world/schema.ts';
+import { runToEnd } from '../core/work.ts';
 import { Pieces, clamp, makePieces, makePieces3, piecesOf, turnPieces } from './pieces.ts';
 
 const lanesNumber = 5;
@@ -21,7 +22,8 @@ const lanesTable = {
 const promise = new Set(['Washington Mews']);
 const lanesOf = (strip) => strip.dir !== 0 && (strip.kind === Strip.Travel || strip.kind === Strip.Bus);
 // `undrawn` lists lanes to keep traffic off, by edge: the places of their strips in `edge.strips`.
-export function makeLanes(graph, flags, groundY, undrawn = {}) {
+export const makeLanes = (graph, flags, groundY, undrawn) => runToEnd(makeLanes2(graph, flags, groundY, undrawn));
+export function* makeLanes2(graph, flags, groundY, undrawn = {}) {
   const { edges, nodes } = graph;
   const isOpen = (edge, strip) => lanesOf(strip) && !undrawn[edge.index]?.includes(strip.index);
   const fn = (edge) =>
@@ -32,17 +34,24 @@ export function makeLanes(graph, flags, groundY, undrawn = {}) {
     edge.strips.some(lanesOf);
   const fn2 = (e) => (flags[e] & Control.Edge) !== 0;
   const fn3 = (e, t) => (t > 0 ? e.to : e.from);
-  function fn4(fn) {
+  function* fn4(fn) {
     const list = new Uint8Array(edges.length);
     for (const edge of edges) {
+      if ((edge.index & 511) == 511) {
+        yield;
+      }
       if (edge.from !== edge.to) {
         list[edge.index] = +!!fn(edge, 1) | (fn(edge, -1) ? 2 : 0);
       }
     }
     let edges2 = edges.filter((edge) => list[edge.index]);
+    let turn = 0;
     while (edges2.length) {
       const seen = new Set();
       for (const edge of edges2) {
+        if ((++turn & 255) == 255) {
+          yield;
+        }
         for (const n of [1, -1]) {
           const c = n > 0 ? 1 : 2;
           const l = fn3(edge, n);
@@ -69,7 +78,7 @@ export function makeLanes(graph, flags, groundY, undrawn = {}) {
     }
     return list;
   }
-  const list = fn4((edge, t) => fn(edge) && edge.strips.some((strip) => isOpen(edge, strip) && strip.dir === t));
+  const list = yield* fn4((edge, t) => fn(edge) && edge.strips.some((strip) => isOpen(edge, strip) && strip.dir === t));
   const fn5 = (edge, t) =>
     edge.strips.some((strip) => strip.kind === Strip.Bike && (strip.dir === t || strip.dir === 0));
   const fn6 = (edge, t) =>
@@ -77,7 +86,7 @@ export function makeLanes(graph, flags, groundY, undrawn = {}) {
     edge.cls >= RoadClass.Primary &&
     edge.cls <= RoadClass.Residential &&
     edge.strips.some((strip) => lanesOf(strip) && strip.dir === t);
-  const list2 = fn4((edge, t) => !edge.tunnel && edge.length > 1 && (fn5(edge, t) || fn6(edge, t)));
+  const list2 = yield* fn4((edge, t) => !edge.tunnel && edge.length > 1 && (fn5(edge, t) || fn6(edge, t)));
   function fn7(edge, t, n) {
     const points = edge.points;
     const count = points.length - 3;

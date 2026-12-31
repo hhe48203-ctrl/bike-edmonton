@@ -8,7 +8,7 @@ import { RideSlices } from './ride-slices.ts';
 import { makeStillness } from './stillness.ts';
 import { noteTrouble } from './troubles.ts';
 import { longFramesOf2 } from './long-frames.ts';
-import { doWork } from './work.ts';
+import { breathe, doWork, doWorkInTurns } from './work.ts';
 import { makeProgress } from './progress.ts';
 import { getCtx } from './gpu-blocks.ts';
 import { isStreetsTurn, startStreetsTurn, streetsTurnAt } from './turns.ts';
@@ -154,7 +154,11 @@ export async function runLoop(out) {
       fn2(i);
     }
     out.meter.from();
-    doWork(text === 'open' ? frameLoopOf(shadowNode.open, r) : shadowNode[text]);
+    if (text === 'open') {
+      doWorkInTurns(frameLoopOf(shadowNode.open, r));
+    } else {
+      doWork(shadowNode[text]);
+    }
     out.meter.charge('slices');
     D.page = performance.now() - now;
     E.end(h);
@@ -181,6 +185,7 @@ export async function runLoop(out) {
   );
   ctx.soon = () => (text === 'whole' ? 0 : clip.seconds(performance.now()));
   let se = false;
+  let isPassesTurn = false;
   const ce = isPhone() && !ctx.webgpu;
   function fn7(t, r) {
     advance(0);
@@ -190,7 +195,7 @@ export async function runLoop(out) {
     ) {
       startStreetsTurn();
     }
-    doWork(frameLoopOf(shadowNode.covered, r));
+    doWorkInTurns(frameLoopOf(shadowNode.covered, r));
     const share = stream.share();
     if (out.aloft && ce) {
       const made = shaders.made();
@@ -219,11 +224,18 @@ export async function runLoop(out) {
       v = r < frameLoopNumber8 ? v + 1 : 0;
       return cover.whole && (v >= frameLoopNumber7 || t - y > frameLoopValue);
     }
-    const reveal = shaders.reveal(out.setOut() ? 'covered' : 'opening');
+    // The passes and the scene take turns at building shaders: both in one frame hold up a tap for too long.
+    isPassesTurn = !isPassesTurn && !!ctx.picture.held?.();
+    const reveal = shaders.reveal(out.setOut() ? 'covered' : 'opening', isPassesTurn);
     try {
+      ctx.picture.sparing?.(true);
       fn2();
     } finally {
+      ctx.picture.sparing?.(false);
       reveal();
+    }
+    if (ctx.picture.held?.()) {
+      return false;
     }
     if (!(
       _ < frameLoopNumber9 ||
@@ -306,9 +318,22 @@ export async function runLoop(out) {
       ctx.bus.send('whole', undefined);
     }
   }
+  let isDrawingLater = false;
   await renderer.setAnimationLoop((e) => {
     pace.asked(e - M);
     M = e;
+    if (text !== 'covered') {
+      drawAt(e);
+    } else if (!isDrawingLater) {
+      // Nobody sees the scene yet. The browser paints the cover first, so that a tap shows without waiting for it.
+      isDrawingLater = true;
+      breathe().then(() => {
+        isDrawingLater = false;
+        drawAt(e);
+      });
+    }
+  });
+  function drawAt(e) {
     const a = p < 0 ? 0 : e - p;
     try {
       if (text !== 'covered') {
@@ -348,5 +373,5 @@ export async function runLoop(out) {
       renderer.setAnimationLoop(null);
       stopWith('Something went wrong. Start again to ride on.');
     }
-  });
+  }
 }

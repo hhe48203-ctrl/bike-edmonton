@@ -172,7 +172,7 @@ export function* doFarTrees2(ctx, props, from, fn) {
     }
   }
 }
-export function listFarTrees(ctx, from, fn, material) {
+export function* listFarTrees(ctx, from, fn, material) {
   const list = from.map(({ bytes }) => makeFarTrees(bytes));
   const count = sizesValue2.length;
   const webgpu = ctx.webgpu && ctx.renderer.hasFeature('indirect-first-instance');
@@ -188,16 +188,20 @@ export function listFarTrees(ctx, from, fn, material) {
   }
   const u = (l - c + 1) * count;
   const list2 = new Uint32Array(u + 1);
-  const fn3 = (fn) =>
-    list.forEach((t, index) => {
+  function* fn3(fn) {
+    for (const [index, t] of list.entries()) {
       for (let i = 0, i2 = 0; i < t.tiles.length; i += 3) {
         const o = (fn2(t.tiles[i + 1]) - c) * count;
         for (let a = 0; a < t.tiles[i + 2]; a++, i2++) {
           fn(o + t.kind[i2], index, i, i2);
         }
+        if (i % 24 == 0) {
+          yield;
+        }
       }
-    });
-  fn3((e) => {
+    }
+  }
+  yield* fn3((e) => {
     list2[e + 1]++;
   });
   for (let i = 0; i < u; i++) {
@@ -213,7 +217,7 @@ export function listFarTrees(ctx, from, fn, material) {
     },
     () => new Box3(),
   );
-  fn3((n, r, o, s) => {
+  yield* fn3((n, r, o, s) => {
     const c = list[r];
     const l = list3[n]++;
     const u = (c.tiles[o] + (c.x[s] + 0.5) / 256) * 128;

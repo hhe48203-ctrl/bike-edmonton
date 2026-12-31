@@ -2,12 +2,12 @@
 import { edmonton } from '../cities/edmonton.ts';
 import { BridgeKind, Ground, RoadClass } from '../world/schema.ts';
 import { cutsOf, cutsOf2 } from '../world/cuts.ts';
-import { makeLanes2, makeYaw } from '../street/lanes.ts';
+import { makeLanes3, makeYaw } from '../street/lanes.ts';
 import { makeSignals } from './signals.ts';
 import { bandsOf } from './bands.ts';
 import { decksOf2, decksOf3, decksOf4 } from './decks.ts';
 import { isPhone } from './quality.ts';
-import { inSlices } from './work.ts';
+import { breathe, inSlices, inTurns } from './work.ts';
 import { makePacks3, makePacks4, makePacks5, packsOf } from '../world/packs.ts';
 import { drawWays, waysOf } from './ways.ts';
 import {
@@ -77,32 +77,35 @@ export async function cityOf2(files, movers) {
   const fn = (e) => `world/${e}`;
   const fn2 = (list) => () => Promise.all(list.map(async (t) => makePacks4(await files.bytes(fn(t.file)))));
   const city = await makePacks3(await files.bytes(fn(json.city.file)));
-  return makeCity(
-    json,
-    city,
-    movers,
-    makePacks5((t) => files.bytes(fn(t))),
-    {
-      far: fn2(json.far),
-      shore: fn2(json.shore),
-      walked: async () => {
-        if (!json.walk) {
-          return city;
-        }
-        const { walkNodes, walkEdges } = (await makePacks3(await files.bytes(fn(json.walk.file)))).t;
-        return {
-          ...city,
-          t: {
-            ...city.t,
-            walkNodes,
-            walkEdges,
-          },
-        };
+  await breathe();
+  return inTurns(
+    makeCity(
+      json,
+      city,
+      movers,
+      makePacks5((t) => files.bytes(fn(t))),
+      {
+        far: fn2(json.far),
+        shore: fn2(json.shore),
+        walked: async () => {
+          if (!json.walk) {
+            return city;
+          }
+          const { walkNodes, walkEdges } = (await makePacks3(await files.bytes(fn(json.walk.file)))).t;
+          return {
+            ...city,
+            t: {
+              ...city.t,
+              walkNodes,
+              walkEdges,
+            },
+          };
+        },
       },
-    },
+    ),
   );
 }
-function makeCity(manifest, city, movers, fn, walker = {}) {
+function* makeCity(manifest, city, movers, fn, walker = {}) {
   const fn2 = (fn) => {
     let t = null;
     return () => (t ??= fn());
@@ -115,7 +118,8 @@ function makeCity(manifest, city, movers, fn, walker = {}) {
     walked: walker.walked ?? (async () => city),
   };
   const graph = undefined;
-  const graph2 = makeLanes2(city);
+  const graph2 = yield* makeLanes3(city);
+  yield;
   const fn3 = makeWhereabouts(city);
   let stream = null;
   const signals = makeSignals(city, graph2, () => stream?.clock?.now ?? 0);
@@ -350,9 +354,12 @@ function makeCity(manifest, city, movers, fn, walker = {}) {
           );
     return r === r ? r : packsOf(walker.file.t.terrain.y, walker.px * size, walker.pz * size, x, z);
   }
+  yield;
   const flats = solidsOf5(city.t, graph);
+  yield;
   if (flats) {
     const solids = solidsOf6(flats.decks, flats.bands, fn16);
+    yield;
     const t = decksOf3(solids, graph2, decksOf2, fn16);
     fn10(flats.decks);
     fn8(solids);
