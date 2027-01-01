@@ -529,8 +529,8 @@ export async function start(search) {
         fe = true;
       },
     );
+    await bus.catchUp();
     pe = true;
-    bus.catchUp();
     if (!aloft) {
       sheet.stand(thing, options2.shot !== null && !f && !u);
     }

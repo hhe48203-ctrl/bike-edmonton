@@ -266,6 +266,8 @@ export function makeShaders(renderer, scene, beside3, aloft) {
     D = Number(localStorage.getItem(compileText)) || compileNumber;
   } catch {}
   const seen6 = new Set();
+  // What the last frame had no time to build. The WebGL phones' cover counts these by itself.
+  const held = () => (beside2 ? 0 : seen6.size);
   const k = renderer2._renderObjectDirect;
   let A = Infinity;
   const fn6 = (e) => backend.get(e).nodeBuilderState !== undefined || backend.nodeBuilderCache.has(e.initialCacheKey);
@@ -286,19 +288,19 @@ export function makeShaders(renderer, scene, beside3, aloft) {
     () => !beside || compileFlag,
   );
   return {
-    reveal(e) {
+    reveal(e, nothingNew = false) {
       const reveal = shaders.reveal(e);
       seen6.clear();
-      if (e === 'insight' || beside2) {
-        A = _ + compileValue;
+      if (e === 'insight' || (beside3 && isPhone())) {
+        A = nothingNew ? -1 : _ + compileValue;
       }
       return () => {
         A = Infinity;
         reveal();
       };
     },
-    openingBusy: () => seen4.size > 0,
-    openingLeft: () => seen4.size,
+    openingBusy: () => seen4.size + held() > 0,
+    openingLeft: () => seen4.size + held(),
     whole() {
       compileFlag = true;
       nothing();

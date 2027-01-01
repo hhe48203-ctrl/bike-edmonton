@@ -6,7 +6,7 @@ import { STEP } from '../core/lift.ts';
 import { lookupOf8 } from '../places/lookup.ts';
 import { roadUsersOf } from './road-users.ts';
 import { from as from2, from2 as from2_2 } from '../cars/mover.ts';
-import { makeLanes } from './lanes.ts';
+import { makeLanes2 } from './lanes.ts';
 import { undrawn } from './undrawn-lanes.ts';
 import { spacingOf } from './spacing.ts';
 import { clamp, makePieces, piecesOf } from './pieces.ts';
@@ -32,12 +32,13 @@ const trafficNumber10 = 7;
 const MEASURES = 4;
 // The least a vehicle must be able to move over to pull up. Without that much road it drives on.
 const ASIDE = 0.5;
-export function makeTraffic(ctx, fn) {
+export const lanesOfCity = ({ world }) =>
+  makeLanes2(world.graph, world.data.city.t.nodes.flags, world.groundY, undrawn);
+export function makeTraffic(ctx, fn, lanes) {
   const { world, movers, rider, clock, bus, camera } = ctx;
   const { graph, signals } = world;
   const random = ctx.random('traffic');
   const flags = world.data.city.t.nodes.flags;
-  const lanes = makeLanes(graph, flags, world.groundY, undrawn);
   const rooms = makeRooms(world.isRoad);
   const fn2 = (e) => graph.nodes[e].signal;
   const driver = roadUsersOf(lanes, signals, movers, rider, random, () => clock.now, fn2);
@@ -608,7 +609,7 @@ export function makeTraffic(ctx, fn) {
       const a = ctx.options.get('keep') === '1';
       if (!(ye && a && distance < 400)) {
         if (!ye || distance > 90 || ctx.options.shot !== null) {
-          restart(t, n, r);
+          restart(t, n, r, rider.state === 'above' && ctx.options.shot === null);
         } else {
           be = false;
           fn11(t, n, r, trafficNumber6);

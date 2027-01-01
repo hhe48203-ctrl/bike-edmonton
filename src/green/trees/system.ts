@@ -6,7 +6,7 @@ import { makeProp } from '../../core/props/levels-of-detail.ts';
 import '../../core/props/prop-nodes.ts';
 import { Kinds2 } from '../../core/cull/kinds.ts';
 import { workerName } from '../../core/quality.ts';
-import { inSlices } from '../../core/work.ts';
+import { inSlices, inTurns } from '../../core/work.ts';
 import { doFarTrees, doFarTrees2, farTreesOf2, listFarTrees, vector3 } from './far-trees.ts';
 import { materialOf4 } from './material.ts';
 import { farSize } from './far.ts';
@@ -258,7 +258,10 @@ export const system = {
           vector3,
         ),
       );
-      for (const t of listFarTrees(ctx, middles, (e) => makeSystem2(...byKey.get(e)), materials.get('trees.far'))) {
+      const canopy = await inTurns(
+        listFarTrees(ctx, middles, (e) => makeSystem2(...byKey.get(e)), materials.get('trees.far')),
+      );
+      for (const t of canopy) {
         ctx.scene.add(t);
       }
     }

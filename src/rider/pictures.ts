@@ -4,6 +4,7 @@ import { decodeBarePicture, decodePicture } from '../core/turns.ts';
 import { getCtx } from '../core/gpu-blocks.ts';
 import { pictureFormsOf5, pictureFormsOf6 } from '../core/picture-forms.ts';
 import { isPhone } from '../core/quality.ts';
+import { breathe } from '../core/work.ts';
 
 const makePictures = (x, t, w, r) => ({
   of: 0,
@@ -32,6 +33,7 @@ async function picturesOf(bytes) {
     return context.getImageData(0, 0, width, r).data;
   };
   for (let i = 0; i < 2; i++) {
+    await breathe();
     const list2 = fn(i * r, r);
     for (let i2 = 0; i2 < r; i2++) {
       let o = (r - 1 - i2) * width * 4 + i;
@@ -40,6 +42,7 @@ async function picturesOf(bytes) {
       }
     }
   }
+  await breathe();
   const list2 = fn(2 * r, r / 2);
   for (let i = 0; i < r; i++) {
     const t = (i >> 1) * width * 4;
@@ -65,6 +68,7 @@ export async function picturesOf2(files, need) {
   const bytes = await files.bytes(need);
   if (!getCtx()) {
     const t = await picturesOf(bytes);
+    await breathe();
     if (!isPhone()) {
       return files.send(t);
     }

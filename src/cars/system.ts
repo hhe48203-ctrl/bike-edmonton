@@ -10,6 +10,7 @@ import { makeTaxis, taxiPicture } from './taxi.ts';
 import { packingOf } from './packing.ts';
 import { edmonton } from '../cities/edmonton.ts';
 import { makeProp } from '../core/props/levels-of-detail.ts';
+import { breathe } from '../core/work.ts';
 
 const systemText = 'cars/close.bin';
 const systemText2 = 'cars/bodies.bin';
@@ -72,8 +73,11 @@ export const system = {
         voice.unshift(...backend.get(e));
       }
     }
+    await breathe();
     makeTaxis(backend2);
+    await breathe();
     const taxis = taxiPicture(t);
+    await breathe();
     ctx.materials.make('cars.parked', () => materialOf3(ctx, i, taxis, false));
     ctx.materials.make('cars.moving', () => materialOf3(ctx, i, taxis, true));
     const material = ctx.materials.get('cars.parked');
@@ -90,6 +94,7 @@ export const system = {
     ])) {
       ctx.props.define('car.' + t, listSystem(t, backend2.get(t), material));
     }
+    await breathe();
     for (const [index, n] of from.entries()) {
       const count = Math.min(systemNumber, 160);
       systemList3[index] = ctx.props.moving(
