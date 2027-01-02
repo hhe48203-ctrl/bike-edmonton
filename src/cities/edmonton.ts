@@ -44,15 +44,8 @@ export const edmonton = {
   looks: { black: 0.09, latin: 0.03, asian: 0.27, middle: 0.04, white: 0.57 },
   flight: {
     above: { x: 0, z: 200, far: 4750 },
-    spine: [
-      [-9500, 9500],
-      [-5200, 3600],
-      [-1500, 1300],
-      [0, 200],
-      [2600, -900],
-      [7200, -6600],
-      [10500, -13500],
-    ],
+    // How far the map can be moved, in metres: the streets of the whole city.
+    reach: { west: -13500, east: 11500, north: -15000, south: 16000 },
     lying: view(-5200, 6200, 6100, 41, -36, 0.4142, 0.59),
     upright: view(-2300, 9200, 8300, 16, -46, 0.4663, 0.182),
   },
