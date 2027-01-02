@@ -7,6 +7,9 @@ import { makeButton, makeElement, toggleClass } from './elements.ts';
 export function pageOf(ctx, fn) {
   const element = makeElement('div', 'flash');
   const div = makeElement('div', 'pill nokey');
+  const notice = makeElement('i', '');
+  notice.setAttribute('role', 'alert');
+  notice.hidden = true;
   const element2 = makeElement('div', 'soft', div);
   const box = makeElement('div', 'frame', makeElement('div', 'tell', element2), element);
   box.hidden = true;
@@ -14,6 +17,10 @@ export function pageOf(ctx, fn) {
   let s = false;
   const fn2 = () => {
     o = 3.5;
+  };
+  const clearNotice = () => {
+    notice.textContent = '';
+    notice.hidden = true;
   };
   function fn3(e, download) {
     const link = makeElement('a', '');
@@ -38,8 +45,12 @@ export function pageOf(ctx, fn) {
         i.toBlob((r) => {
           s = false;
           if (!r) {
+            notice.textContent = "Couldn't save the photo. Try again.";
+            notice.hidden = false;
+            fn2();
             return;
           }
+          clearNotice();
           const i = `${edmonton.name}, ${fn()}.png`.replace(/[\\/:*?"<>|]/g, '');
           const file = new File([r], i, {
             type: 'image/png',
@@ -81,10 +92,12 @@ export function pageOf(ctx, fn) {
       box.hidden = false;
       const t = ctx.rider.using === 'touch';
       const fn = (e) => (t ? null : makeElement('span', 'key', e));
+      clearNotice();
       div.replaceChildren(
         makeElement('i', '', t ? 'Drag to look, pinch to come closer' : 'Drag to look, scroll to come closer'),
         makeButton('', save, makeElement('i', '', fn('Enter'), 'Save')),
         makeButton('', image.close, makeElement('i', '', fn(controlNamesOf('keys').photo[0]), 'Ride on')),
+        notice,
       );
       fn2();
     },
@@ -92,12 +105,13 @@ export function pageOf(ctx, fn) {
       if (shaders.photo) {
         shaders.photo = false;
         ctx.clock.paused = false;
+        clearNotice();
         box.hidden = true;
       }
     },
     update(e) {
       o -= e;
-      toggleClass(element2, 'on', o > 0);
+      toggleClass(element2, 'on', o > 0 || !notice.hidden);
     },
   };
   window.addEventListener('pointermove', fn2);
