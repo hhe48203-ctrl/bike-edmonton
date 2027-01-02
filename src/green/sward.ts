@@ -7,8 +7,6 @@ import {
   float,
   floor,
   fract,
-  instanceIndex,
-  int,
   ivec2,
   mix,
   positionPrevious,
@@ -23,7 +21,9 @@ import {
 import {
   BufferAttribute,
   DataTexture,
+  DynamicDrawUsage,
   FloatType,
+  InstancedBufferAttribute,
   InstancedBufferGeometry,
   Mesh,
   MeshStandardNodeMaterial,
@@ -40,6 +40,8 @@ import { bedsNumber } from './beds.ts';
 import { groundNumber } from './ground.ts';
 import { wallsTable } from '../surfaces/walls.ts';
 import { y } from '../street/kerb-height.ts';
+import { sightOf } from '../core/cull/bearings.ts';
+import { MIDDLE, Patch } from './patch.ts';
 
 const swardNumber = 128;
 const swardNumber2 = 128 / 256;
@@ -50,6 +52,13 @@ const swardNumber6 = 0.17;
 const swardNumber7 = 104;
 const swardNumber8 = 0.18;
 const swardNumber9 = 6.5;
+// A cell whose corners are all further out than this has no grass: its blades come out with no height.
+const BARE = -0.015;
+// Further from the rider than this, in cells of the map, a change can not touch the grass that is drawn.
+const NEAR = 30;
+const isGrass = (i) => swardValue[i + 1] > BARE;
+const isLeafy = (i) => swardValue[i + 3] > 0;
+const sight = { x: 0, z: 0, all: true, from: 0, to: 0 };
 const swardValue = new Float32Array(65536).fill(swardNumber4);
 const swardValue2 = new Int32Array(32768).fill(-2147483647);
 const swardOf = (own) => {
@@ -78,9 +87,49 @@ export class Sward {
   green = 0;
   fields = new Map();
   look = new Vector3();
+  grassFrom = uniform(new Vector2());
+  litterFrom = uniform(new Vector2());
+  grassPatch = new Patch(swardNumber5, swardNumber6);
+  litterPatch = new Patch(swardNumber7, swardNumber8);
+  middle = new Vector2();
   constructor(ctx) {
     this.grass = this.mesh(ctx, swardOf2([4, 5, 9][ctx.quality.detail]), this.grassMaterial(ctx), 'green.grass');
     this.litter = this.mesh(ctx, swardOf3(), this.leafMaterial(), 'green.litter');
+    this.thin(this.grass, this.grassPatch, this.grassFrom.value, isGrass);
+    this.thin(this.litter, this.litterPatch, this.litterFrom.value, isLeafy);
+  }
+  /** Draws only the cells in view that have something in them, with the camera as it is when the picture is drawn. */
+  thin(mesh, patch, from, has) {
+    const { geometry } = mesh;
+    const attribute = new InstancedBufferAttribute(patch.cells, 1);
+    attribute.setUsage(DynamicDrawUsage);
+    geometry.setAttribute('cell', attribute);
+    geometry.instanceCount = 0;
+    // The map has a value every half metre, and a blade reads the four round it: look one further each way.
+    const grows = (x, z) => {
+      const i = Math.round(x / swardNumber2 - 0.5);
+      const j = Math.round(z / swardNumber2 - 0.5);
+      for (let b = j - 1; b <= j + 1; b++) {
+        for (let a = i - 1; a <= i + 1; a++) {
+          if (has(4 * ((b & (swardNumber - 1)) * swardNumber + (a & (swardNumber - 1))))) {
+            return true;
+          }
+        }
+      }
+      return false;
+    };
+    mesh.onBeforeRender = (renderer, scene, camera) => {
+      sightOf(camera, sight);
+      const { x, y: z } = this.middle;
+      if (!patch.covers(x, z, sight)) {
+        patch.pick(x, z, sight, grows);
+        from.set(patch.atX, patch.atZ);
+        attribute.clearUpdateRanges();
+        attribute.addUpdateRange(0, patch.count);
+        attribute.needsUpdate = patch.count > 0;
+      }
+      geometry.instanceCount = patch.count;
+    };
   }
   mesh(ctx, t, n, name) {
     const mesh = new Mesh(t, n);
@@ -111,19 +160,13 @@ export class Sward {
       leaves: fn2(a.w, o.w, s.w, c.w),
     };
   }
-  square(e, t) {
-    const int2 = int(instanceIndex);
-    const vec2_2 = vec2(int2.mod(e), int2.div(e)).toVar();
-    const i = t;
-    const here = vec2_2
-      .sub(i)
-      .add(e / 2)
-      .mod(e)
-      .sub(e / 2)
-      .toVar();
+  square(at, from) {
+    const cell = attribute('cell', 'float');
+    const z = floor(cell.div(256)).toVar();
+    const own = vec2(cell.sub(z.mul(256)), z).sub(MIDDLE).add(from).toVar();
     return {
-      here,
-      own: here.add(i).toVar(),
+      here: own.sub(at).toVar(),
+      own,
     };
   }
   grassMaterial(ctx) {
@@ -137,7 +180,7 @@ export class Sward {
     const varying4 = varying(float(0), 'vSwardHigh');
     const l = (swardNumber5 / 2) * swardNumber6;
     meshStandardMaterial.positionNode = Fn(() => {
-      const { here, own } = this.square(swardNumber5, this.grassAt);
+      const { here, own } = this.square(this.grassAt, this.grassFrom);
       const u = swardOf(own).toVar();
       const here2 = here.add(u.xy.sub(0.5).mul(0.9)).mul(swardNumber6).toVar();
       const f = own.add(u.xy.sub(0.5).mul(0.9)).mul(swardNumber6).add(attribute2.xy).toVar();
@@ -190,7 +233,7 @@ export class Sward {
     const colorNode = varying(vec3(0), 'vLitterHue');
     const varying2 = varying(vec3(0, 1, 0), 'vLitterUp');
     meshStandardMaterial.positionNode = Fn(() => {
-      const { here, own } = this.square(swardNumber7, this.litterAt);
+      const { here, own } = this.square(this.litterAt, this.litterFrom);
       const o = swardOf(own).toVar();
       const frame = swardOf(own.add(71)).toVar();
       const here2 = here.add(o.xy.sub(0.5)).mul(swardNumber8).toVar();
@@ -268,6 +311,9 @@ export class Sward {
       swardValue2[2 * scan] = c;
       swardValue2[2 * scan + 1] = l;
       a++;
+      if (Math.abs(c - t - swardNumber / 2) < NEAR && Math.abs(l - n - swardNumber / 2) < NEAR) {
+        this.grassPatch.stale = this.litterPatch.stale = true;
+      }
       const u = Math.floor(c / 256);
       const d = Math.floor(l / 256);
       const field = this.fields.get(u * 65536 + d);
@@ -321,6 +367,7 @@ export class Sward {
     const c = position.y - ctx.world.groundY(position.x, position.z) < 9;
     this.grass.visible = this.litter.visible = this.green > 0 && c;
     if (this.grass.visible) {
+      this.middle.set(x, z);
       doSward(this.grass, x, z, swardNumber6, this.grassAt.value, this.grassMoved.value);
       doSward(this.litter, x, z, swardNumber8, this.litterAt.value, this.litterMoved.value);
     }
@@ -365,7 +412,6 @@ function swardOf2(list) {
   instancedBufferGeometry.setAttribute('place', new BufferAttribute(new Float32Array(list2), 4));
   instancedBufferGeometry.setAttribute('position', new BufferAttribute(new Float32Array(list3), 3));
   instancedBufferGeometry.setIndex(list4);
-  instancedBufferGeometry.instanceCount = 14400;
   return instancedBufferGeometry;
 }
 function swardOf3() {
@@ -392,7 +438,6 @@ function swardOf3() {
   }
   instancedBufferGeometry.setAttribute('position', new BufferAttribute(new Float32Array(list), 3));
   instancedBufferGeometry.setIndex(list2);
-  instancedBufferGeometry.instanceCount = 10816;
   return instancedBufferGeometry;
 }
 function doSward(grass, x, z, r, grassAt, grassMoved) {

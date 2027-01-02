@@ -17,6 +17,7 @@ import { loading } from '../core/loading.ts';
 import { letGo } from '../core/let-go.ts';
 import { isPhone, workerName } from '../core/quality.ts';
 import { freeGeometryOf } from '../core/free-geometry.ts';
+import { runOf, sightOf } from '../core/cull/bearings.ts';
 import { farSpaceOf } from './far-space.ts';
 import { inSlices } from '../core/work.ts';
 import { reliefsOf2 } from './reliefs.ts';
@@ -425,10 +426,14 @@ export const system = (() => {
   function* fn15(ctx, t) {
     const from2 = from[1 - O];
     yield* fn14(ctx, from2, t);
-    for (const [index, ends] of [t.dry, t.coast].entries()) {
+    for (const [index, { index: ends, ...order }] of [t.dry, t.coast].entries()) {
       const { geometry } = from2.land[index];
       yield* doBuffers(ctx.renderer, geometry, null, ends);
       geometry.setDrawRange(0, ends.length);
+      from2.land[index].onBeforeRender = (renderer, scene, camera) => {
+        runOf(order, sightOf(camera, sight), run);
+        geometry.setDrawRange(run.start, run.count);
+      };
     }
     if (t.cast) {
       const list = [];
@@ -452,7 +457,7 @@ export const system = (() => {
       vector3_7.set(...t.eye);
     }
     if (isPhone()) {
-      letGo(...Object.values(t.walls), ...Object.values(t.faces), t.dry, t.coast);
+      letGo(...Object.values(t.walls), ...Object.values(t.faces), t.dry.index, t.coast.index);
     }
     O = 1 - O;
     vector3_5.set(...t.eye);
@@ -854,6 +859,7 @@ export const system = (() => {
         worker.postMessage({
           job: 'eye',
           eye: [vector3_3.x, vector3_3.y, vector3_3.z],
+          ahead: Math.atan2(-ctx.camera.matrixWorld.elements[10], -ctx.camera.matrixWorld.elements[8]),
           stand,
         });
       }
@@ -878,6 +884,8 @@ export const system = (() => {
   };
 })();
 const systemNumber11 = 2000;
+const sight = { x: 0, z: 0, all: true, from: 0, to: 0 };
+const run = { start: 0, count: 0 };
 const bufferAttribute = new BufferAttribute(Uint16Array.of(0, 1, 2, 0, 2, 3), 1);
 function roadsOf({ t }) {
   const { edges, edgePoints } = t;

@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { byBearing } from '../core/cull/bearings.ts';
 import { letGo } from '../core/let-go.ts';
 import { isPhone } from '../core/quality.ts';
 import {
@@ -84,7 +85,7 @@ function plainWallsOf(e, t) {
   const r = Math.floor(t / 128) - sight.tz;
   return n < 0 || r < 0 || n >= sight.w || r >= sight.h ? plainWallsNumber2 : plainWallsArray[r * sight.w + n];
 }
-export function makePlainWalls(e, t, n, r, stand2, o, s) {
+export function makePlainWalls(e, t, n, r, stand2, o, s, ahead) {
   doPlainWalls2(e, r, stand2, o);
   const list = [];
   const list2 = [];
@@ -171,7 +172,16 @@ export function makePlainWalls(e, t, n, r, stand2, o, s) {
         fn(e[i], e[i + 1], e[i + 2]);
       }
     }
-    return Uint32Array.from(list);
+    return byBearing(
+      Uint32Array.from(list),
+      (corner, out) => {
+        out[0] = position[corner * 4] * numbersValue4;
+        out[1] = position[corner * 4 + 2] * numbersValue4;
+      },
+      r,
+      o,
+      ahead,
+    );
   };
   return {
     eye: [r, stand2, o],

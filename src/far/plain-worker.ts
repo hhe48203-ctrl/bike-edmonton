@@ -202,7 +202,7 @@ self.onmessage = async ({ data }) => {
           plainWorkerList2 = [t, n];
         }
         const seen = {
-          ...makePlainWalls(await plainWorkerValue, plainWorkerList, plainWorkerValue2, ...data.eye, data.stand),
+          ...makePlainWalls(await plainWorkerValue, plainWorkerList, plainWorkerValue2, ...data.eye, data.stand, data.ahead),
           ...(r
             ? {
                 cast: castOf(makePlainWalls2(plainWorkerList, t, n)),
@@ -214,7 +214,7 @@ self.onmessage = async ({ data }) => {
             seen,
           },
           [
-            ...[...Object.values(seen.walls), ...Object.values(seen.faces), seen.dry, seen.coast].map((e) => e.buffer),
+            ...[...Object.values(seen.walls), ...Object.values(seen.faces), seen.dry.index, seen.coast.index].map((e) => e.buffer),
             ...listWallLists(seen.cast ?? []),
           ],
         );

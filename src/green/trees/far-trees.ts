@@ -6,6 +6,8 @@ import {
   IndirectStorageBufferAttribute,
   InstancedBufferAttribute,
   InstancedBufferGeometry,
+  InstancedInterleavedBuffer,
+  InterleavedBufferAttribute,
   Matrix4,
   Mesh,
   Vector3,
@@ -31,6 +33,8 @@ import { xyz } from '../../core/swizzles.ts';
 import { isPhone } from '../../core/quality.ts';
 import { freeGeometryOf } from '../../core/free-geometry.ts';
 import { propNodesValue } from '../../core/props/prop-nodes.ts';
+import { drawListText } from '../../core/draw-list.ts';
+import { Runs, squaresOf } from './groves.ts';
 import { sizesValue2 } from './sizes.ts';
 import { nodeFunctionsNumber, nodeFunctionsNumber2 } from '../../core/node-functions.ts';
 
@@ -41,7 +45,6 @@ const farTreesList = [
   ['look', 4, true],
   ['more', 4, true],
 ];
-const farTreesNumber = 4096;
 const farTreesNumber2 = 1024;
 const to = 90000;
 let farTreesValue = null;
@@ -176,24 +179,16 @@ export function* listFarTrees(ctx, from, fn, material) {
   const list = from.map(({ bytes }) => makeFarTrees(bytes));
   const count = sizesValue2.length;
   const webgpu = ctx.webgpu && ctx.renderer.hasFeature('indirect-first-instance');
-  const fn2 = (e) => (webgpu ? Math.floor((e * 128) / farTreesNumber) : 0);
-  let c = Infinity;
-  let l = -1 / 0;
-  for (const e of list) {
-    for (let i = 0; i < e.tiles.length; i += 3) {
-      const n = fn2(e.tiles[i + 1]);
-      c = Math.min(c, n);
-      l = Math.max(l, n);
-    }
-  }
-  const u = (l - c + 1) * count;
+  const { count: groups, of: groupOf } = squaresOf(list);
+  const u = groups * count;
+  const slotOf = (group, kind) => kind * groups + group;
   const list2 = new Uint32Array(u + 1);
   function* fn3(fn) {
     for (const [index, t] of list.entries()) {
       for (let i = 0, i2 = 0; i < t.tiles.length; i += 3) {
-        const o = (fn2(t.tiles[i + 1]) - c) * count;
+        const o = groupOf(t.tiles[i], t.tiles[i + 1]);
         for (let a = 0; a < t.tiles[i + 2]; a++, i2++) {
-          fn(o + t.kind[i2], index, i, i2);
+          fn(slotOf(o, t.kind[i2]), index, i, i2, o);
         }
         if (i % 24 == 0) {
           yield;
@@ -213,11 +208,11 @@ export function* listFarTrees(ctx, from, fn, material) {
   const list5 = new Float32Array(p * 2);
   const from2 = Array.from(
     {
-      length: l - c + 1,
+      length: groups,
     },
     () => new Box3(),
   );
-  yield* fn3((n, r, o, s) => {
+  yield* fn3((n, r, o, s, group) => {
     const c = list[r];
     const l = list3[n]++;
     const u = (c.tiles[o] + (c.x[s] + 0.5) / 256) * 128;
@@ -229,7 +224,7 @@ export function* listFarTrees(ctx, from, fn, material) {
     list4[l * 4 + 3] = ((c.x[s] * 37 + c.z[s] * 91) % 256) * 0.0245;
     list5[l * 2] = c.scale[s] / 100;
     list5[l * 2 + 1] = from[r].from;
-    const deep = from2[Math.floor(n / count)];
+    const deep = from2[group];
     deep.min.x = Math.min(deep.min.x, u);
     deep.min.y = Math.min(deep.min.y, groundY);
     deep.min.z = Math.min(deep.min.z, d);
@@ -237,8 +232,6 @@ export function* listFarTrees(ctx, from, fn, material) {
     deep.max.y = Math.max(deep.max.y, groundY);
     deep.max.z = Math.max(deep.max.z, d);
   });
-  const instancedBufferAttribute = new InstancedBufferAttribute(list4, 4);
-  const instancedBufferAttribute2 = new InstancedBufferAttribute(list5, 2);
   const list6 = sizesValue2.map((e) => fn('tree.' + e));
   const fn4 = (name, list, n, i) => {
     const instancedBufferGeometry = new InstancedBufferGeometry();
@@ -261,22 +254,59 @@ export function* listFarTrees(ctx, from, fn, material) {
     mesh.receiveShadow = true;
     return mesh;
   };
+  for (const e of from2) {
+    e.expandByScalar(40);
+  }
+  const seen = new Uint8Array(groups);
+  const kinds = [];
+  const last = new Matrix4();
+  /** Picks the runs in view; false if they are still the same. */
+  const look = (camera) => {
+    matrix4.multiplyMatrices(camera.projectionMatrix, matrix4.copy(camera.matrixWorld).invert());
+    if (matrix4.equals(last)) {
+      return false;
+    }
+    last.copy(matrix4);
+    frustum.setFromProjectionMatrix(matrix4, camera.coordinateSystem, camera.reversedDepth);
+    for (let i = 0; i < groups; i++) {
+      seen[i] = +farTreesOf(from2[i]);
+    }
+    for (const runs of kinds) {
+      runs.show(seen);
+    }
+    return true;
+  };
   if (!webgpu) {
     return sizesValue2.flatMap((t, index) => {
-      const r = list2[index];
-      const i = list2[index + 1];
+      const r = list2[slotOf(0, index)];
+      const i = list2[slotOf(groups, index)];
       if (i === r) {
         return [];
       }
+      const table = new Float32Array((i - r + 1) * 6);
+      for (let at = r, o = 6; at < i; at++, o += 6) {
+        table.set(list4.subarray(at * 4, at * 4 + 4), o);
+        table[o + 4] = list5[at * 2];
+        table[o + 5] = list5[at * 2 + 1];
+      }
+      const data = new InstancedInterleavedBuffer(table, 6);
       const mesh = fn4(
         'canopy.' + t,
         [list6[index]],
-        new InstancedBufferAttribute(list4.slice(r * 4, i * 4), 4),
-        new InstancedBufferAttribute(list5.slice(r * 2, i * 2), 2),
+        new InterleavedBufferAttribute(data, 4, 0),
+        new InterleavedBufferAttribute(data, 2, 4),
       );
       const geometry = mesh.geometry;
       geometry.setIndex(new BufferAttribute(list6[index].index, 1));
-      geometry.instanceCount = i - r;
+      geometry.instanceCount = 1;
+      const runs = new Runs(
+        // Tree 0 is the one of no size.
+        Uint32Array.from({ length: groups + 1 }, (_, group) => list2[slotOf(group, index)] - r + 1),
+        { corners: list6[index].index.length, first: 0, base: 0 },
+      );
+      kinds.push(runs);
+      mesh.userData[drawListText] = { draws: runs.draws, now: runs.now, stride: 6 };
+      mesh.onBeforeRender = (renderer, scene, camera) => void look(camera);
       if (isPhone()) {
         geometry.computeBoundingSphere();
         freeGeometryOf(ctx.renderer).upload(geometry);
@@ -284,7 +314,7 @@ export function* listFarTrees(ctx, from, fn, material) {
       return [mesh];
     });
   }
-  const mesh = fn4('canopy', list6, instancedBufferAttribute, instancedBufferAttribute2);
+  const mesh = fn4('canopy', list6, new InstancedBufferAttribute(list4, 4), new InstancedBufferAttribute(list5, 2));
   const geometry = mesh.geometry;
   const list7 = [];
   const list8 = [];
@@ -297,38 +327,31 @@ export function* listFarTrees(ctx, from, fn, material) {
     O += e.position.length / 3;
   }
   geometry.setIndex(new BufferAttribute(Uint16Array.from(list7), 1));
-  const table = new Uint32Array(u * 5);
-  const list10 = [];
-  for (let i = 0; i < u; i++) {
-    const t = i % count;
-    table.set([list6[t].index.length, list2[i + 1] - list2[i], list8[t], list9[t], list2[i]], i * 5);
-  }
-  geometry.setIndirect(new IndirectStorageBufferAttribute(table, 5), list10);
-  geometry.instanceCount = p / count;
-  for (const e of from2) {
-    e.expandByScalar(40);
-  }
-  const fn5 = (fn) => {
-    list10.length = 0;
-    for (let i = 0; i < from2.length; i++) {
-      if (fn(from2[i])) {
-        for (let e = i * count; e < (i + 1) * count; e++) {
-          if (list2[e + 1] > list2[e]) {
-            list10.push(e * 20);
-          }
-        }
-      }
-    }
-    mesh.visible = list10.length > 0;
-  };
-  fn5(() => true);
-  farTreesValue = (camera) => {
-    frustum.setFromProjectionMatrix(
-      matrix4.multiplyMatrices(camera.projectionMatrix, matrix4.copy(camera.matrixWorld).invert()),
-      camera.coordinateSystem,
-      camera.reversedDepth,
+  const rows = groups + 1;
+  const indirect = new IndirectStorageBufferAttribute(new Uint32Array(count * rows * 5), 5);
+  const offsets = [];
+  for (let i = 0; i < count; i++) {
+    kinds.push(
+      new Runs(
+        list2.slice(slotOf(0, i), slotOf(groups, i) + 1),
+        { corners: list6[i].index.length, first: list8[i], base: list9[i] },
+        indirect.array,
+        i * rows * 5,
+      ),
     );
-    fn5(farTreesOf);
+  }
+  geometry.setIndirect(indirect, offsets);
+  geometry.instanceCount = p / count;
+  farTreesValue = (camera) => {
+    if (!look(camera)) {
+      return;
+    }
+    offsets.length = 0;
+    for (const runs of kinds) {
+      offsets.push(...runs.now);
+    }
+    indirect.needsUpdate = true;
+    mesh.visible = offsets.length > 0;
   };
   return [mesh];
 }
