@@ -14,7 +14,7 @@ export function pageOf(ctx, fn) {
   const box = makeElement('div', 'frame', makeElement('div', 'tell', element2), element);
   box.hidden = true;
   let o = 0;
-  let s = false;
+  let pendingCapture = null;
   const fn2 = () => {
     o = 3.5;
   };
@@ -31,9 +31,12 @@ export function pageOf(ctx, fn) {
     setTimeout(() => URL.revokeObjectURL(objectURL), 20000);
   }
   function save() {
-    if (shaders.photo && !s) {
-      s = true;
+    if (shaders.photo && !pendingCapture) {
+      // Closing Photo mode invalidates both the queued frame and the PNG callback.
+      const capture = Symbol();
+      pendingCapture = capture;
       requestAnimationFrame(() => {
+        if (capture !== pendingCapture) return;
         ctx.picture.draw();
         const domElement = ctx.renderer.domElement;
         const i = makeElement('canvas', '');
@@ -43,7 +46,8 @@ export function pageOf(ctx, fn) {
           alpha: false,
         }).drawImage(domElement, 0, 0);
         i.toBlob((r) => {
-          s = false;
+          if (capture !== pendingCapture) return;
+          pendingCapture = null;
           if (!r) {
             notice.textContent = "Couldn't save the photo. Try again.";
             notice.hidden = false;
@@ -103,6 +107,7 @@ export function pageOf(ctx, fn) {
     },
     close() {
       if (shaders.photo) {
+        pendingCapture = null;
         shaders.photo = false;
         ctx.clock.paused = false;
         clearNotice();
