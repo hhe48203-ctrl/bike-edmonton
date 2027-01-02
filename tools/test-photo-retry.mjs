@@ -53,6 +53,7 @@ function makeFakeElement(tag, hooks) {
     },
     toBlob(cb, type) {
       hooks.toBlobCalls.push(type);
+      if (hooks.completions) return hooks.completions.push(cb);
       const blob = hooks.blobResults.shift() ?? null;
       cb(blob);
     },
@@ -102,7 +103,7 @@ function setupEnv(t, { blobResults, shareImpl, using = 'keys' }) {
   });
   Object.defineProperty(globalThis, 'requestAnimationFrame', {
     configurable: true,
-    value: (fn) => fn(),
+    value: (fn) => (hooks.frames ? hooks.frames.push(fn) : fn()),
   });
   Object.defineProperty(globalThis, 'URL', {
     configurable: true,
@@ -225,4 +226,81 @@ test('cancelled share stays cancelled and other share errors fall back to downlo
   await new Promise((r) => setImmediate(r));
   assert.equal(errHooks.downloads.length, 1);
   errPage.close();
+});
+
+test('a delayed PNG failure cannot affect a reopened photo or unlock its pending save', async (t) => {
+  const { hooks, ctx } = setupEnv(t, { blobResults: [] });
+  const completions = (hooks.completions = []);
+  const { shaders } = await import('../src/ride/controls.ts');
+  const { pageOf } = await import('../src/ui/page.ts');
+  shaders.photo = false;
+  const page = pageOf(ctx, () => 'Whyte Ave');
+  page.open();
+  t.after(() => page.close());
+  page.save();
+  page.close();
+  page.open();
+  page.save();
+  completions[0](null);
+  const alert = findAlert(page.box);
+  assert.equal(alert.hidden, true);
+  assert.equal(alert.textContent, '');
+  assert.equal(completions.length, 2, 'the new photo can be saved immediately');
+  page.save();
+  assert.equal(completions.length, 2, 'the current save is still pending');
+
+  completions[1](null);
+  assert.equal(alert.hidden, false);
+  page.save();
+  completions[2](new Blob(['png'], { type: 'image/png' }));
+  assert.equal(alert.hidden, true);
+  assert.equal(hooks.downloads.length, 1);
+});
+
+test('an old PNG cannot clear a new error, flash or download after reopening', async (t) => {
+  const { hooks, ctx } = setupEnv(t, { blobResults: [] });
+  const completions = (hooks.completions = []);
+  const { shaders } = await import('../src/ride/controls.ts');
+  const { pageOf } = await import('../src/ui/page.ts');
+  shaders.photo = false;
+  const page = pageOf(ctx, () => 'High Level');
+  page.open();
+  t.after(() => page.close());
+  page.save();
+  page.close();
+  page.open();
+  page.save();
+  assert.equal(completions.length, 2);
+  completions[1](null);
+  completions[0](new Blob(['png'], { type: 'image/png' }));
+
+  const alert = findAlert(page.box);
+  assert.equal(alert.hidden, false);
+  assert.match(alert.textContent, /try again/i);
+  assert.equal(hooks.downloads.length, 0);
+  const flash = page.box.children.find((c) => c.className === 'flash');
+  assert.equal(flash.classList.contains('go-off'), false);
+});
+
+test('closing before the capture frame prevents drawing the next photo', async (t) => {
+  const { hooks, ctx } = setupEnv(t, { blobResults: [null] });
+  const frames = (hooks.frames = []);
+  const draw = t.mock.method(ctx.picture, 'draw');
+  const { shaders } = await import('../src/ride/controls.ts');
+  const { pageOf } = await import('../src/ui/page.ts');
+  shaders.photo = false;
+  const page = pageOf(ctx, () => 'Walterdale');
+  page.open();
+  t.after(() => page.close());
+  page.save();
+  page.close();
+  page.open();
+  page.save();
+
+  frames[0]();
+  assert.equal(draw.mock.callCount(), 0);
+  assert.equal(hooks.toBlobCalls.length, 0);
+  frames[1]();
+  assert.equal(draw.mock.callCount(), 1);
+  assert.equal(findAlert(page.box).hidden, false);
 });
