@@ -8,8 +8,7 @@ const flightLensTable = edmonton.flight.above;
 const flightLensNumber3 = 1900;
 const flightLensNumber4 = 6300;
 const flightLensList = [17, 36];
-const flightLensList2 = edmonton.flight.spine;
-const flightLensNumber5 = 900;
+const reach = edmonton.flight.reach;
 export class FlightLens {
   x = flightLensTable.x;
   z = flightLensTable.z;
@@ -36,7 +35,7 @@ export class FlightLens {
 
     this.toX = e + Math.sin(flightLensNumber2) * 350;
     this.toZ = t - Math.cos(flightLensNumber2) * 350;
-    this.keep(280);
+    this.keep();
     this.x = this.toX;
     this.z = this.toZ;
     this.leanX = this.leanY = this.leantX = this.leantY = this.since = 0;
@@ -56,28 +55,9 @@ export class FlightLens {
       this.keep();
     }
   }
-  keep(e = flightLensNumber5) {
-    let t = 0;
-    let n = 0;
-    let distance = Infinity;
-    for (let i = 0; i + 1 < flightLensList2.length; i++) {
-      const [i2, a] = flightLensList2[i];
-      const [o, s] = flightLensList2[i + 1];
-      const c = o - i2;
-      const l = s - a;
-      const u = Math.min(1, Math.max(0, ((this.toX - i2) * c + (this.toZ - a) * l) / (c * c + l * l)));
-      const distance2 = Math.hypot(i2 + c * u - this.toX, a + l * u - this.toZ);
-      if (distance2 < distance) {
-        distance = distance2;
-        t = i2 + c * u;
-        n = a + l * u;
-      }
-    }
-    if (distance > e) {
-      const i = e / distance;
-      this.toX = t + (this.toX - t) * i;
-      this.toZ = n + (this.toZ - n) * i;
-    }
+  keep() {
+    this.toX = Math.min(reach.east, Math.max(reach.west, this.toX));
+    this.toZ = Math.min(reach.south, Math.max(reach.north, this.toZ));
   }
   move(e) {
     const t = 1 - Math.exp(-e * 5);

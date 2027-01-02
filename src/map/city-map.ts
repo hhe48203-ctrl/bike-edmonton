@@ -16,7 +16,7 @@ const textContent = `
 .map-start[hidden]{display:none}
 .map-start i{position:absolute;left:0;bottom:0;width:1px;background:linear-gradient(#fffc,#fff5);transform-origin:bottom}
 .map-start i::after{content:'';position:absolute;left:-2px;bottom:-2px;width:5px;height:5px;border-radius:50%;background:#fff;box-shadow:0 0 0 1px #0005}
-.map-start button{position:absolute;left:0;top:0;padding:3px 8px 4px;border:0;border-radius:3px;background:#0f1318a8;color:inherit;font:inherit;letter-spacing:.01em;white-space:nowrap;cursor:pointer;pointer-events:auto;transition:background .18s,color .18s}
+.map-start button{position:absolute;left:0;top:0;padding:3px 8px 4px;border:0;border-radius:3px;background:#0f1318a8;color:inherit;font:inherit;letter-spacing:.01em;white-space:nowrap;cursor:pointer;pointer-events:auto;touch-action:none;transition:background .18s,color .18s}
 .map-start button:hover,.map-start button:focus-visible,.map-start.near button{background:#f6f3ec;color:#12161c;outline:0}
 .map-dock{position:absolute;left:0;top:0;pointer-events:none;white-space:nowrap}
 .map-dock[hidden]{display:none}
@@ -67,6 +67,7 @@ export class CityMap {
   hands;
   root;
   city;
+  names;
   dots;
   dock;
   dockName;
@@ -90,7 +91,7 @@ export class CityMap {
     this.city = rootOf('div', 'map-city', this.root);
     this.dots = rootOf('canvas', '', this.root);
     this.dots.style.pointerEvents = 'none';
-    const root = rootOf('div', '', this.root);
+    const root = (this.names = rootOf('div', '', this.root));
     root.setAttribute('role', 'group');
     root.setAttribute('aria-label', 'Places to start from');
     this.flags = list.map((start) => {
@@ -211,9 +212,23 @@ export class CityMap {
   listen() {
     const city = this.city;
     const fingers = this.fingers;
-    city.addEventListener('pointerdown', (event) => {
-      if (!event.button) {
+    // The names cover the middle of a phone's screen, so a drag or pinch can start on one too.
+    const on = (type, listener, options) => {
+      city.addEventListener(type, listener, options);
+      this.names.addEventListener(type, listener, options);
+    };
+    const hold = (event) => {
+      if (!city.hasPointerCapture(event.pointerId)) {
         city.setPointerCapture(event.pointerId);
+      }
+    };
+    on('pointerdown', (event) => {
+      if (!event.button) {
+        const named = event.target !== city;
+        // Holding the pointer at once would take the click away from the name.
+        if (!named) {
+          hold(event);
+        }
         fingers.set(event.pointerId, {
           x: event.clientX,
           y: event.clientY,
@@ -223,18 +238,20 @@ export class CityMap {
             ? {
                 x: event.clientX,
                 y: event.clientY,
+                named,
               }
             : null;
       }
     });
-    city.addEventListener('pointermove', (event) => {
+    on('pointermove', (event) => {
       const finger = fingers.get(event.pointerId);
       if (!finger) {
-        if (event.pointerType !== 'touch') {
+        if (event.pointerType !== 'touch' && event.target === city) {
           this.hands.point(event.clientX, event.clientY);
         }
       } else {
         if (fingers.size === 2) {
+          hold(event);
           const e = [...fingers].find(([e]) => e !== event.pointerId)[1];
           const distance = Math.hypot(finger.x - e.x, finger.y - e.y);
           const distance2 = Math.hypot(event.clientX - e.x, event.clientY - e.y);
@@ -252,6 +269,7 @@ export class CityMap {
             return;
           }
           this.from = null;
+          hold(event);
           city.classList.add('held');
           this.hands.drag(finger.x, finger.y, event.clientX, event.clientY);
         }
@@ -266,13 +284,14 @@ export class CityMap {
       const from = this.from;
       this.from = null;
       city.classList.remove('held');
-      if (from && event.type === 'pointerup') {
+      // A name takes its own click.
+      if (from && !from.named && event.type === 'pointerup') {
         this.hands.pick(event.clientX, event.clientY);
       }
     };
-    city.addEventListener('pointerup', n);
-    city.addEventListener('pointercancel', n);
-    city.addEventListener(
+    on('pointerup', n);
+    on('pointercancel', n);
+    on(
       'wheel',
       (event) => {
         event.preventDefault();
@@ -320,18 +339,23 @@ export class CityMap {
     const r = Math.round((innerWidth < 640 ? 8 : 13) * (1 + 3 * n));
     const i = t > 0 ? 1 - Math.exp(-t * 6) : 1;
     const bottom = this.chooser ? this.chooser.offsetTop - 8 : innerHeight - (this.fingered ? 116 : 30);
-    this.flags.forEach((flag, index) => {
+    let shown = 0;
+    this.flags.forEach((flag) => {
       this.at.set(flag.start.station.x, flag.start.station.y, flag.start.station.z).project(e);
       flag.x = ((this.at.x + 1) / 2) * innerWidth;
       flag.y = ((1 - this.at.y) / 2) * innerHeight;
       const clear =
-        index < r &&
+        shown < r &&
         this.at.z > -1 &&
         this.at.z < 1 &&
         flag.x > 24 &&
         flag.x < innerWidth - 24 &&
         flag.y > this.top + 32 &&
         flag.y < bottom;
+      // Count only the places in view, so that the last ones in the list get a name too.
+      if (clear) {
+        shown++;
+      }
       if (clear !== flag.seen) {
         flag.seen = flag.clear = clear;
         flag.box.hidden = !clear;
